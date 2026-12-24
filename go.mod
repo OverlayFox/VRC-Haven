@@ -4,8 +4,8 @@ go 1.27.0
 
 require (
 	github.com/asticode/go-astits v1.17.0
-	github.com/bluenviron/mediacommon/v2 v2.10.0
-	github.com/datarhei/gosrt v0.13.0
+	github.com/bluenviron/mediacommon/v2 v2.10.1
+	github.com/datarhei/gosrt v0.14.0
 	github.com/knadh/koanf/parsers/dotenv v1.1.3
 	github.com/knadh/koanf/providers/env/v2 v2.0.2
 	github.com/knadh/koanf/providers/file v1.2.1
@@ -19,7 +19,6 @@ require (
 
 require (
 	github.com/asticode/go-astikit v0.57.0 // indirect
-	github.com/benburkert/openpgp v0.0.0-20160410205803-c2471f86866c // indirect
 	github.com/fatih/structs v1.1.0 // indirect
 	github.com/fsnotify/fsnotify v1.9.0 // indirect
 	github.com/go-viper/mapstructure/v2 v2.4.0 // indirect
@@ -31,6 +30,6 @@ require (
 	github.com/mitchellh/reflectwalk v1.0.2 // indirect
 	github.com/oschwald/maxminddb-golang v1.13.0 // indirect
 	github.com/paulmach/go.geojson v1.5.0 // indirect
-	golang.org/x/net v0.61.0 // indirect
-	golang.org/x/sys v0.49.0 // indirect
+	golang.org/x/net v0.65.0 // indirect
+	golang.org/x/sys v0.51.0 // indirect
 )
