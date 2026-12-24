@@ -1,4 +1,4 @@
-# Defaults, override any of these with -e or -e @haven.yml
+# Defaults, override any of these in haven.yml or with -e
 #
 # Variables that end up in the escort's settings are named after the setting in .env.example, in lower case.
 # For example srt_stream_id becomes SRT_STREAM_ID.
@@ -13,14 +13,9 @@ haven_name: haven
 linode_type: g6-standard-1
 linode_image: linode/ubuntu24.04
 
-# Regions to put an escort in, as a list or comma separated
-# escort_regions: [au-mel, eu-central]
-escort_regions: [us-central, eu-central, gb-lon, it-mil]
-
 # The flagship the escorts pull from, it is not deployed by these playbooks
 # haven_flagship_address: 203.0.113.7
 haven_flagship_port: 8890
-# srt_passphrase: belongs in the credentials file, must match the flagship's SRT_PASSPHRASE
 # Must match the flagship's SRT_STREAM_ID
 srt_stream_id: ingest
 
@@ -30,7 +25,7 @@ log_format: json
 # Port the escorts serve HLS on, the flagship redirects viewers to it
 hls_port: 8080
 
-# The dashboard only runs when dashboard_username and dashboard_password are set in the credentials file,
+# The dashboard only runs when dashboard_username and dashboard_password are set,
 # and its port is only opened in the firewall then
 dashboard_address: 0.0.0.0
 dashboard_port: 8090
