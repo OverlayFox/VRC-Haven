@@ -95,23 +95,24 @@ This section shows the current status of support for different players and playe
 
 ### Video Playback Engines:
 
-- [![e2e Player Tests](https://github.com/OverlayFox/VRC-Haven/actions/workflows/e2e.yml/badge.svg?branch=main)](https://github.com/OverlayFox/VRC-Haven/actions/workflows/e2e.yml)
-  - Tests the HLS compliance and validates playback via Windows Media Foundation, which is the engine that VRChat uses on Windows
+[![e2e Player Tests](https://github.com/OverlayFox/VRC-Haven/actions/workflows/e2e.yml/badge.svg?branch=main)](https://github.com/OverlayFox/VRC-Haven/actions/workflows/e2e.yml) <br>
+Tests the HLS compliance and validates playback via Windows Media Foundation, which is the engine that VRChat uses on Windows
 
-- ⚪ [AV-Pro](https://www.renderheads.com/content/docs/AVProVideo-v3/)
-  - AV-Pro uses the Windows Media Foundation to playback the videos
-- ❔ Unity Video Player
-  - Not officially supported for [livestreams by VRChat](https://creators.vrchat.com/worlds/udon/video-players/#choosing-avpro-or-unity-video-player), but should play in practice
+| Status | Engine | Notes |
+| :----: | ------ | ----- |
+| ⚪ | [AV-Pro](https://www.renderheads.com/content/docs/AVProVideo-v3/) | AV-Pro uses the Windows Media Foundation to playback the videos |
+| ❔ | Unity Video Player | Not officially supported for [livestreams by VRChat](https://creators.vrchat.com/worlds/udon/video-players/#choosing-avpro-or-unity-video-player), but should play in practice |
 
 ### Video Players:
 
-- 🟡 [ProTV](https://gitlab.com/techanon/protv)
-  - Issue with a resync that can happen every 10 minutes which gets viewers stuck until they manually resync, tracked in [Ticket-#21](https://gitlab.com/techanon/protv/-/work_items/21)
-- ❔ [VideoTXL](https://github.com/vrctxl/VideoTXL)
-- ❔ [USharpVideo](https://github.com/MerlinVR/USharpVideo)
-- ❔ [VizVid](https://github.com/JLChnToZ/VVMW)
-- ❔ [RiskiPlayer](https://github.com/RiskiVR/RiskiPlayer?utm_source=chatgpt.com)
-- ❔ [YamaPlayer](https://github.com/koorimizuw/YamaPlayer)
+| Status | Player | Notes |
+| :----: | ------ | ----- |
+| 🟡 | [ProTV](https://gitlab.com/techanon/protv) | Issue with a resync that can happen every 10 minutes which gets viewers stuck until they manually resync, tracked in [Ticket-#21](https://gitlab.com/techanon/protv/-/work_items/21) |
+| ❔ | [VideoTXL](https://github.com/vrctxl/VideoTXL) | |
+| ❔ | [USharpVideo](https://github.com/MerlinVR/USharpVideo) | |
+| ❔ | [VizVid](https://github.com/JLChnToZ/VVMW) | |
+| ❔ | [RiskiPlayer](https://github.com/RiskiVR/RiskiPlayer?utm_source=chatgpt.com) | |
+| ❔ | [YamaPlayer](https://github.com/koorimizuw/YamaPlayer) | |
 
 ## Getting Started
 

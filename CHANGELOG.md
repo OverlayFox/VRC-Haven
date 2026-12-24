@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- changed the README's SupportedPlayer section to be a table instead of a list.
 - changed config system to now use `koanf` and be able to set defaults, distinguish between flagship, escort and shared required variables and validate variables more easily.
 - updated `actions/checkout` and `actions/setup-go` to versions that run on Node.js 24.
 - the changelog check no longer runs on Dependabot PRs.
