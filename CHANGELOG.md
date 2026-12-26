@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- changed the README's SupportedPlayer section to be a table instead of a list.
 - the Ansible deployment reads all settings from one `scripts/ansible/haven.yml` instead of `credentials/<linode username>.yml` and `-e` flags.
 - the Ansible deployment has no default regions anymore and fails if an escort doesn't serve HLS after starting.
 - changed config system to now use `koanf` and be able to set defaults, distinguish between flagship, escort and shared required variables and validate variables more easily.
