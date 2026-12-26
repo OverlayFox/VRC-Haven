@@ -1,6 +1,6 @@
-# Per user credentials, only the example is committed
-credentials/*.yml
-!credentials/example.yml
+haven*.yml
+!haven.example.yml
+credentials/
 
 # Binaries built by deploy.yml
 .build/

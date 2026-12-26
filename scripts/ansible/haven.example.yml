@@ -1,0 +1,11 @@
+# Personal access token with Linodes: Read/Write and Events: Read Only
+linode_token: ""
+escort_regions: [] # for example [au-mel, eu-central]
+
+haven_flagship_address: ""
+srt_passphrase: "" # the flagship's SRT_PASSPHRASE
+srt_stream_id: ingest # the flagship's SRT_STREAM_ID
+
+# The dashboard only runs when both are set
+dashboard_username: ""
+dashboard_password: ""

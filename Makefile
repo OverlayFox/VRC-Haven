@@ -73,3 +73,20 @@ pprof-diff:
 gen-env-example:
 	go run ./cmd/envexample > .env.example.tmp && mv .env.example.tmp .env.example
 
+ANSIBLE_DIR := scripts/ansible
+CONFIG      ?= haven.yml
+
+.PHONY: ansible-setup
+ansible-setup:
+	cd $(ANSIBLE_DIR) && python3 -m venv .venv \
+		&& .venv/bin/pip install -r requirements.txt \
+		&& .venv/bin/ansible-galaxy collection install -r requirements.yml
+	@test -f $(ANSIBLE_DIR)/$(CONFIG) || install -m 600 $(ANSIBLE_DIR)/haven.example.yml $(ANSIBLE_DIR)/$(CONFIG)
+	@echo "==> Fill in $(ANSIBLE_DIR)/$(CONFIG), then run make ansible-deploy"
+
+.PHONY: ansible-deploy ansible-destroy
+ansible-deploy ansible-destroy:
+	@cd $(ANSIBLE_DIR) || exit 1; \
+	test -f $(CONFIG) || { echo "$(ANSIBLE_DIR)/$(CONFIG) is missing, run make ansible-setup"; exit 1; }; \
+	vault=$$(head -n 1 $(CONFIG) | grep -q '^$$ANSIBLE_VAULT' && echo --ask-vault-pass); \
+	.venv/bin/ansible-playbook $(@:ansible-%=%).yml -e haven_config=$(CONFIG) $$vault $(ARGS)

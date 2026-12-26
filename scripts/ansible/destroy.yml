@@ -1,15 +1,15 @@
 # Deletes every escort tagged with this haven.
 #
-#   ansible-playbook destroy.yml --ask-vault-pass -e linode_user=<linode username> [-e haven_name=haven]
+#   make ansible-destroy
 #
-# Asks before deleting, -e confirm=yes skips the prompt.
+# Asks before deleting, ARGS="-e confirm=yes" skips the prompt.
 
 - name: Destroy a haven
   hosts: localhost
   connection: local
   gather_facts: false
   vars_files:
-    - "credentials/{{ linode_user }}.yml"
+    - "{{ haven_config | default('haven.yml') }}"
   vars:
     haven_tag: vrc-haven-{{ haven_name }}
   tasks:

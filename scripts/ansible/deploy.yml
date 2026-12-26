@@ -1,20 +1,16 @@
-# Deploys escorts on Linode, one Linode 2GB per region, all pulling from an existing flagship.
+# Deploys one escort per region to Linode, all pulling from an existing flagship.
 #
-#   ansible-playbook deploy.yml --ask-vault-pass -e linode_user=<linode username> \
-#     -e escort_regions=au-mel,eu-central -e haven_flagship_address=203.0.113.7 -e srt_stream_id=<stream id>
-#
-# Running it again with the same regions only updates the binary and config, new regions add instances.
-# Instances of removed regions are left running, destroy.yml removes the whole haven.
+#   make ansible-deploy
 
 - name: Provision the Linode instances
   hosts: localhost
   connection: local
   gather_facts: false
   vars_files:
-    - "credentials/{{ linode_user }}.yml"
+    - "{{ haven_config | default('haven.yml') }}"
   vars:
     escort_region_list: >-
-      {{ (escort_regions.split(',') if escort_regions is string else escort_regions)
+      {{ (escort_regions.split(',') if escort_regions | default([]) is string else escort_regions | default([]))
          | map('trim') | reject('equalto', '') | list }}
   tasks:
     - name: Check the inputs
@@ -30,8 +26,8 @@
           - srt_stream_id | default('') is match('^[A-Za-z0-9._~-]+$')
           - (dashboard_username | default('') | length > 0) == (dashboard_password | default('') | length > 0)
         fail_msg: >-
-          Needs -e linode_user, unique escort_regions, haven_flagship_address, srt_stream_id (letters, digits, . _ ~ -),
-          linode_token in credentials/{{ linode_user }}.yml, a URL safe srt_passphrase of 10 to 79 characters,
+          Check {{ haven_config | default('haven.yml') }}. Needs linode_token, unique escort_regions, haven_flagship_address,
+          srt_stream_id (letters, digits, . _ ~ -), a URL safe srt_passphrase of 10 to 79 characters,
           and either both or neither of dashboard_username and dashboard_password
         quiet: true
 
@@ -77,7 +73,7 @@
   hosts: escort
   gather_facts: false
   vars_files:
-    - "credentials/{{ linode_user }}.yml"
+    - "{{ haven_config | default('haven.yml') }}"
   handlers:
     - name: Restart haven
       ansible.builtin.systemd_service:
@@ -173,6 +169,14 @@
         enabled: true
         state: started
         daemon_reload: true
+
+    - name: Apply pending restarts
+      ansible.builtin.meta: flush_handlers
+
+    - name: Wait for the escort to serve HLS
+      ansible.builtin.wait_for:
+        port: "{{ hls_port }}"
+        timeout: 60
 
 - name: Summary
   hosts: localhost
