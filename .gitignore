@@ -37,3 +37,6 @@ geoDatabases/
 # .NET build output of test/mfplayer
 test/mfplayer/bin/
 test/mfplayer/obj/
+
+# Claude Code personal settings
+.claude/settings.local.json

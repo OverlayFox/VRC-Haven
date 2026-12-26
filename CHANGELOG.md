@@ -16,6 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - added AI_DISCLOSURE to README and as a file
 - added end-to-end tests (`make e2e`, build tag `e2e`) that publish a pre-encoded test clip over SRT and check the HLS output against what Windows Media Foundation, the backend of VRChat's AV-Pro player on PC, needs.
 - added a Windows CI job that plays the HLS stream through Windows Media Foundation with a small .NET test player in `test/mfplayer`.
+- added a Claude Code setup (`CLAUDE.md`, `.claude/`) with Go and video streaming reviewer agents, run by a hook before Claude commits Go changes, a `bug-ticket` agent and a `/haven-review` command.
+- added a CI check that rejects AI attribution in PR commits and descriptions, and a PR template that links the fixed issue.
 
 ### Changed
 
