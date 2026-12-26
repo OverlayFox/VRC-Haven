@@ -14,12 +14,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - added Dependabot version updates for Go modules, GitHub Actions and Docker images.
 - added CodeQL, Go version and license badges to the README.
 - added AI_DISCLOSURE to README and as a file
+- added `make ansible-setup`, `make ansible-deploy` and `make ansible-destroy`.
 - added end-to-end tests (`make e2e`, build tag `e2e`) that publish a pre-encoded test clip over SRT and check the HLS output against what Windows Media Foundation, the backend of VRChat's AV-Pro player on PC, needs.
 - added a Windows CI job that plays the HLS stream through Windows Media Foundation with a small .NET test player in `test/mfplayer`.
+- added a Claude Code setup (`CLAUDE.md`, `.claude/`) with Go and video streaming reviewer agents, run by a hook before Claude commits Go changes, a `bug-ticket` agent and a `/haven-review` command.
+- added a CI check that rejects AI attribution in PR commits and descriptions, and a PR template that links the fixed issue.
 
 ### Changed
 
 - changed the README's SupportedPlayer section to be a table instead of a list.
+- the Ansible deployment reads all settings from one `scripts/ansible/haven.yml` instead of `credentials/<linode username>.yml` and `-e` flags.
+- the Ansible deployment has no default regions anymore and fails if an escort doesn't serve HLS after starting.
 - changed config system to now use `koanf` and be able to set defaults, distinguish between flagship, escort and shared required variables and validate variables more easily.
 - updated `actions/checkout` and `actions/setup-go` to versions that run on Node.js 24.
 - the changelog check no longer runs on Dependabot PRs.
