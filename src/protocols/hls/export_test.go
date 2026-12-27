@@ -12,6 +12,8 @@ const (
 	PlaylistMinSegments     = playlistMinSegments
 )
 
+var Validate = validate
+
 type (
 	LivePlaylist = livePlaylist
 	LiveStream   = liveStream

@@ -71,11 +71,11 @@ func (b *syncBuffer) String() string {
 
 type testServer struct {
 	srtAddr string
-	hlsBase string // http://host:port/<stream>/<passphrase>/
+	hlsBase string // http://host:port/
 }
 
 func (s *testServer) playlistURL() string {
-	return s.hlsBase + "index.m3u8"
+	return s.hlsBase + "vrchaven.m3u8"
 }
 
 // startServer runs a haven with its SRT ingest and HLS egress in process, without the geo database or public IP lookup the flagship binary needs.
@@ -128,7 +128,7 @@ func startServer(t *testing.T) *testServer {
 
 	return &testServer{
 		srtAddr: net.JoinHostPort(srtConfig.Address, strconv.Itoa(srtConfig.Port)),
-		hlsBase: fmt.Sprintf("http://%s/%s/%s/", hlsAddr, testStreamID, testPassphrase),
+		hlsBase: fmt.Sprintf("http://%s/", hlsAddr),
 	}
 }
 

@@ -103,18 +103,13 @@ func (s *Server) Close() {
 	s.logger.Info().Msg("HLS server stopped")
 }
 
-func (s *Server) validate(path string) (int, error) {
-	streamID, passphrase, err := GetCredentials(path)
-	if err != nil {
-		return http.StatusBadRequest, errors.New("invalid stream path")
+// validate accepts only the playlist and segment paths, which sit at the root.
+func validate(urlPath string) error {
+	file, ok := strings.CutPrefix(urlPath, "/")
+	if !ok || strings.Contains(file, "/") || (file != playlistFilename && !strings.HasSuffix(file, ".ts")) {
+		return errors.New("invalid stream path")
 	}
-	if s.haven.GetStreamID() != streamID {
-		return http.StatusNotFound, errors.New("invalid stream ID")
-	}
-	if s.haven.GetPassphrase() != passphrase {
-		return http.StatusUnauthorized, errors.New("invalid passphrase")
-	}
-	return http.StatusOK, nil
+	return nil
 }
 
 // slowSegmentTransfer is the download time above which a segment takes about as long to fetch as it lasts, which drains the player's buffer.
@@ -161,15 +156,11 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 // logRequest logs a successful response the client did not receive in full or in time, other outcomes are logged where they are decided.
-// Only the file name is logged, since the path before it carries the stream's passphrase.
 func (s *Server) logRequest(rec *responseRecorder, r *http.Request, duration time.Duration) {
 	if rec.status != http.StatusOK && rec.status != http.StatusPartialContent {
 		return
 	}
-	file := ""
-	if parts := strings.SplitN(r.URL.Path, "/", 4); len(parts) == 4 {
-		file = parts[3]
-	}
+	file := strings.TrimPrefix(r.URL.Path, "/")
 
 	var msg string
 	contentLength, _ := strconv.Atoi(rec.Header().Get("Content-Length"))
@@ -227,10 +218,9 @@ func (s *Server) serveHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	status, err := s.validate(r.URL.Path)
-	if err != nil {
-		logClient(s.logger.Warn(), r).Err(err).Int("status", status).Msg("HLS request validation failed")
-		http.Error(w, err.Error(), status)
+	if err := validate(r.URL.Path); err != nil {
+		logClient(s.logger.Warn(), r).Err(err).Int("status", http.StatusNotFound).Msg("HLS request validation failed")
+		http.Error(w, err.Error(), http.StatusNotFound)
 		return
 	}
 
@@ -325,12 +315,11 @@ func (s *Server) tryRedirectToEscort(w http.ResponseWriter, r *http.Request) boo
 		RawQuery: r.URL.RawQuery,
 	}
 
-	if strings.HasSuffix(r.URL.Path, "index.m3u8") {
+	if r.URL.Path == "/"+playlistFilename {
 		s.serveManifestRedirect(w, r, &target)
 		return true
 	}
 
-	// Only the escort is logged, since the redirect path carries the stream's passphrase
 	logClient(s.logger.Info(), r).Str("escort", target.Host).Msg("Redirecting HLS request to escort")
 	http.Redirect(w, r, target.String(), http.StatusMovedPermanently) // #nosec G710 -- host is the escort's address, not user input
 	return true
