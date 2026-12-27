@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - the HLS link no longer carries the passphrase and stream ID, the playlist is always served at `/vrchaven.m3u8`.
 - changed the README's SupportedPlayer section to be a table instead of a list.
+- moved the README's e2e badge into the AV-Pro row and marked AV-Pro as not yet tested.
 - the Ansible deployment reads all settings from one `scripts/ansible/haven.yml` instead of `credentials/<linode username>.yml` and `-e` flags.
 - the Ansible deployment has no default regions anymore and fails if an escort doesn't serve HLS after starting.
 - changed config system to now use `koanf` and be able to set defaults, distinguish between flagship, escort and shared required variables and validate variables more easily.
