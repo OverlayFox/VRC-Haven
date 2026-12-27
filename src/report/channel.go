@@ -14,7 +14,7 @@ import (
 
 const (
 	Interval   = time.Second
-	staleAfter = 3 * Interval
+	staleAfter = 5 * Interval
 
 	// version only changes when a report can no longer be read by an older peer, new fields don't need it.
 	version byte = 1

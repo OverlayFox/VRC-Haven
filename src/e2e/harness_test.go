@@ -70,6 +70,8 @@ func (b *syncBuffer) String() string {
 }
 
 type testServer struct {
+	haven   types.Haven
+	logs    *syncBuffer
 	srtAddr string
 	hlsBase string // http://host:port/
 }
@@ -127,6 +129,8 @@ func startServer(t *testing.T) *testServer {
 	waitForTCP(t, hlsAddr)
 
 	return &testServer{
+		haven:   h,
+		logs:    logs,
 		srtAddr: net.JoinHostPort(srtConfig.Address, strconv.Itoa(srtConfig.Port)),
 		hlsBase: fmt.Sprintf("http://%s/", hlsAddr),
 	}

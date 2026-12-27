@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- escorts send their viewer count and max upload to the flagship every second over the SRT connection, and a shutdown report with the reason when they stop. The flagship shows them for each escort on the dashboard and in `/api/status`.
+- added `HLS_MAX_UPLOAD_MBPS`, the upload an escort can serve its viewers, sent to the flagship.
 - added checks to the Media Foundation test player that the stream is live and never gets a finite duration, which VRChat players such as VideoTXL and USharpVideo rely on to not seek in it.
 
 ### Changed
