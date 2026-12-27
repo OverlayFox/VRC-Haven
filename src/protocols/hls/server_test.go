@@ -86,10 +86,14 @@ func serve(s *hls.Server, path string) *httptest.ResponseRecorder {
 }
 
 func TestFlagshipRedirectsPlaylistToEscort(t *testing.T) {
-	rec := serve(newFlagship(t, stubHaven{fed: new(bool)}), "/vrchaven.m3u8")
+	fed := new(bool)
+	rec := serve(newFlagship(t, stubHaven{fed: fed}), "/vrchaven.m3u8")
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status %d, want 200", rec.Code)
+	}
+	if *fed {
+		t.Error("redirected playlist also reached the flagship's stream")
 	}
 	if got, want := rec.Header().Get("Content-Type"), "application/vnd.apple.mpegurl"; got != want {
 		t.Errorf("Content-Type = %q, want %q", got, want)
