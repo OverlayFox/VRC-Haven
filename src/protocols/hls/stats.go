@@ -79,6 +79,10 @@ func (s *Server) Stats() Stats {
 	return s.stream.stats(time.Now(), active)
 }
 
+func (s *Server) ViewerCount() int {
+	return s.stream.viewers.count()
+}
+
 func (s *liveStream) stats(now time.Time, active bool) Stats {
 	stats := Stats{Active: active}
 

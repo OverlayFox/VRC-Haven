@@ -117,3 +117,22 @@ func TestLoadConfigInvalidEnvFile(t *testing.T) {
 		t.Fatalf("err = %v, want an error naming .env", err)
 	}
 }
+
+func TestLoadConfigMaxUploadMbps(t *testing.T) {
+	writeEnvFile(t, validEnvFile+"HLS_MAX_UPLOAD_MBPS=250.5\n")
+
+	config, err := src.LoadConfig(false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if config.HLS.MaxUploadMbps != 250.5 {
+		t.Errorf("max upload = %v Mbps, want 250.5", config.HLS.MaxUploadMbps)
+	}
+
+	for _, invalid := range []string{"-1", "inf", "NaN"} {
+		t.Setenv("HLS_MAX_UPLOAD_MBPS", invalid)
+		if _, err := src.LoadConfig(false); err == nil {
+			t.Errorf("max upload %q was accepted", invalid)
+		}
+	}
+}

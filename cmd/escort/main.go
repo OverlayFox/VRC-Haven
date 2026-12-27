@@ -18,6 +18,8 @@ import (
 	"github.com/OverlayFox/VRC-Haven/src/profiling"
 	"github.com/OverlayFox/VRC-Haven/src/protocols/hls"
 	"github.com/OverlayFox/VRC-Haven/src/protocols/srt"
+	"github.com/OverlayFox/VRC-Haven/src/report"
+	"github.com/OverlayFox/VRC-Haven/src/types"
 )
 
 var logger zerolog.Logger
@@ -87,10 +89,16 @@ func main() {
 		return
 	}
 
+	reportSender := report.NewSender(ctx, logger, haven.GetPublisher, func() types.Report {
+		return types.Report{Viewers: hlsServer.ViewerCount(), MaxUploadMbps: config.HLS.MaxUploadMbps}
+	})
+	reportSender.Start()
+
 	sig := make(chan os.Signal, 1)
 	signal.Notify(sig, os.Interrupt)
 	<-sig
 
 	logger.Info().Msg("Received interrupt signal, shutting down...")
+	reportSender.Close("received interrupt signal")
 	cancel()
 }
