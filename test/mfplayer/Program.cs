@@ -1,5 +1,5 @@
 // mfplayer plays a live HLS stream through Windows Media Foundation, which VRChat's AVPro player uses on PC,
-// and reports whether it really plays: the manifest loads, video frames decode and the playback position advances.
+// and reports whether it really plays: the manifest loads as a live stream without a duration, video frames decode and the playback position advances.
 //
 // Usage: mfplayer <playlist url> [seconds of playback required, default 10] [timeout seconds, default 40]
 // Exit codes: 0 played, 1 failed to play, 2 bad usage.
@@ -30,6 +30,11 @@ internal static class Program
         }
         var source = created.MediaSource;
         Log($"playlist accepted: live={source.IsLive}, bitrates=[{string.Join(", ", source.AvailableBitrates)}]");
+        if (!source.IsLive)
+        {
+            Fail("Media Foundation does not treat the playlist as live");
+            return 1;
+        }
         source.DownloadFailed += (_, e) =>
             Log($"download failed: {e.ResourceType} {e.ResourceUri}, HTTP {e.HttpResponseMessage?.StatusCode}, {Hresult(e.ExtendedError)}");
 
@@ -65,13 +70,21 @@ internal static class Program
                 startPosition = position;
                 Log($"playing from position {position}");
             }
+            // The VRChat players seek to match network time once a stream has a finite duration, which breaks live playback.
+            // Microsoft does not document the live value, so zero and huge values both count as "no duration".
+            var duration = session.NaturalDuration;
+            if (duration > TimeSpan.Zero && duration < TimeSpan.FromDays(1))
+            {
+                Fail($"the live stream has a finite duration of {duration}, VRChat players would treat it as a normal video");
+                return 1;
+            }
             var played = startPosition is null ? TimeSpan.Zero : position - startPosition.Value;
             var decoded = Interlocked.Read(ref frames);
 
             if (DateTime.UtcNow >= nextReport)
             {
                 // BufferingProgress is not read: the HLS source does not implement it and the getter throws InvalidCastException
-                Log($"state={state} position={position} played={played.TotalSeconds:F1}s video={session.NaturalVideoWidth}x{session.NaturalVideoHeight} frames={decoded}");
+                Log($"state={state} position={position} duration={duration} played={played.TotalSeconds:F1}s video={session.NaturalVideoWidth}x{session.NaturalVideoHeight} frames={decoded}");
                 nextReport = DateTime.UtcNow.AddSeconds(2);
             }
 
