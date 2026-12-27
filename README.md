@@ -95,12 +95,9 @@ This section shows the current status of support for different players and playe
 
 ### Video Playback Engines:
 
-[![e2e Player Tests](https://github.com/OverlayFox/VRC-Haven/actions/workflows/e2e.yml/badge.svg?branch=main)](https://github.com/OverlayFox/VRC-Haven/actions/workflows/e2e.yml) <br>
-Tests the HLS compliance and validates playback via Windows Media Foundation, which is the engine that VRChat uses on Windows
-
 | Status | Engine | Notes |
 | :----: | ------ | ----- |
-| ⚪ | [AV-Pro](https://www.renderheads.com/content/docs/AVProVideo-v3/) | AV-Pro uses the Windows Media Foundation to playback the videos |
+| ❔ | [AV-Pro](https://www.renderheads.com/content/docs/AVProVideo-v3/) | [![e2e Player Tests](https://github.com/OverlayFox/VRC-Haven/actions/workflows/e2e.yml/badge.svg?branch=main)](https://github.com/OverlayFox/VRC-Haven/actions/workflows/e2e.yml) <br> Uses Windows Media Foundation for playback on Windows. The e2e tests check HLS compliance and playback through Media Foundation, not AV-Pro itself |
 | ❔ | Unity Video Player | Not officially supported for [livestreams by VRChat](https://creators.vrchat.com/worlds/udon/video-players/#choosing-avpro-or-unity-video-player), but should play in practice |
 
 ### Video Players:
