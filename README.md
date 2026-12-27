@@ -182,7 +182,7 @@ Just remember your viewers need to download and decode the data and if their int
 ### 6. Share the link
 
 ```
-http://<flagship ip>:8080/ingest.m3u8
+http://<flagship ip>:8080/vrchaven.m3u8
 ```
 
 Paste it into a live-stream capable video player in your VRChat world. Viewers need **Allow Untrusted URLs** turned on in their VRChat settings.

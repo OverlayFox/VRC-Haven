@@ -2,7 +2,6 @@ package hls
 
 import (
 	"errors"
-	"strings"
 
 	"github.com/bluenviron/mediacommon/v2/pkg/codecs/mpeg4audio"
 	"github.com/yapingcat/gomedia/go-codec"
@@ -63,15 +62,4 @@ func ExtractASC(frame types.Frame) (asc *mpeg4audio.AudioSpecificConfig, err err
 		SampleRate:    sampleRates[sampleRateIdx],
 		ChannelConfig: channelConfig,
 	}, nil
-}
-
-func GetCredentials(path string) (streamID, passphrase string, err error) {
-	parts := strings.Split(path, "/")
-	if len(parts) < 3 {
-		return "", "", errors.New("invalid path format, expected /streamID/passphrase")
-	}
-
-	streamID = strings.TrimSpace(parts[1])
-	passphrase = strings.TrimSpace(parts[2])
-	return streamID, passphrase, nil
 }

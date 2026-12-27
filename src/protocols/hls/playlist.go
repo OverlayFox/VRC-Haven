@@ -10,7 +10,7 @@ import (
 )
 
 const (
-	playlistFilename = "index.m3u8"
+	playlistFilename = "vrchaven.m3u8"
 
 	playlistWindowTargetDurations = 6
 	playlistMaxSegments           = 20
