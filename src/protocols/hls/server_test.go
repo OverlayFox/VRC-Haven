@@ -48,6 +48,11 @@ func TestOldCredentialPathNotFound(t *testing.T) {
 		t.Fatalf("create HLS server: %v", err)
 	}
 
+	defer func() {
+		if r := recover(); r != nil {
+			t.Fatalf("old path got past validation and reached the stream: %v", r)
+		}
+	}()
 	rec := httptest.NewRecorder()
 	s.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/ingest/passphrase/index.m3u8", nil))
 

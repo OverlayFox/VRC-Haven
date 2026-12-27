@@ -227,7 +227,7 @@ func (s *Server) serveHTTP(w http.ResponseWriter, r *http.Request) {
 
 	if err := validate(r.URL.Path); err != nil {
 		logClient(s.logger.Warn(), r).Err(err).Int("status", http.StatusNotFound).Msg("HLS request validation failed")
-		http.Error(w, err.Error(), http.StatusNotFound)
+		http.Error(w, "invalid stream path", http.StatusNotFound)
 		return
 	}
 
