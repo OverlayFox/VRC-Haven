@@ -43,6 +43,14 @@ func TestHLSConformance(t *testing.T) {
 		t.Errorf("first served playlist has EXT-X-MEDIA-SEQUENCE %d, Media Foundation needs the stream to start at 0", first.mediaSeq)
 	}
 
+	// The stream ID "e2e" is left out, it can show up by chance in the base-36 session of segment names
+	if bytes.Contains(body, []byte(testPassphrase)) {
+		t.Errorf("playlist leaks the passphrase:\n%s", body)
+	}
+	if oldResp, _ := httpGet(t, http.MethodGet, s.hlsBase+testStreamID+"/"+testPassphrase+"/index.m3u8", nil); oldResp.StatusCode != http.StatusNotFound {
+		t.Errorf("GET playlist under the old stream ID and passphrase path: status %d, want 404", oldResp.StatusCode)
+	}
+
 	segments := map[uint64][]byte{}
 	durations := map[uint64]float64{}
 	fetch := func(p *mediaPlaylist) {

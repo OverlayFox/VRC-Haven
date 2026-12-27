@@ -103,11 +103,18 @@ func (s *Server) Close() {
 	s.logger.Info().Msg("HLS server stopped")
 }
 
-// validate accepts only the playlist and segment paths, which sit at the root.
+var (
+	errPathNotAtRoot     = errors.New("stream path is not at the root")
+	errPathNotStreamFile = errors.New("stream path is neither the playlist nor a segment")
+)
+
 func validate(urlPath string) error {
 	file, ok := strings.CutPrefix(urlPath, "/")
-	if !ok || strings.Contains(file, "/") || (file != playlistFilename && !strings.HasSuffix(file, ".ts")) {
-		return errors.New("invalid stream path")
+	if !ok || strings.Contains(file, "/") {
+		return errPathNotAtRoot
+	}
+	if file != playlistFilename && !strings.HasSuffix(file, ".ts") {
+		return errPathNotStreamFile
 	}
 	return nil
 }
