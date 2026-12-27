@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - the HLS link no longer carries the passphrase and stream ID, the playlist is always served at `/vrchaven.m3u8`.
+- a rejected HLS request path now logs whether it was not at the root or not a playlist or segment.
 - moved the README's e2e badge into the AV-Pro row and marked AV-Pro as not yet tested.
 
 ### Fixed

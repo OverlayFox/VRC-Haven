@@ -12,7 +12,11 @@ const (
 	PlaylistMinSegments     = playlistMinSegments
 )
 
-var Validate = validate
+var (
+	Validate             = validate
+	ErrPathNotAtRoot     = errPathNotAtRoot
+	ErrPathNotStreamFile = errPathNotStreamFile
+)
 
 type (
 	LivePlaylist = livePlaylist
