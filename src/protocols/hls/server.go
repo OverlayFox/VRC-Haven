@@ -291,6 +291,11 @@ func (s *Server) monitor() {
 }
 
 func (s *Server) tryRedirectToEscort(w http.ResponseWriter, r *http.Request) bool {
+	// Segment names carry this server's playlist session, so an escort can never serve them
+	if r.URL.Path != "/"+playlistFilename {
+		return false
+	}
+
 	addr, err := net.ResolveTCPAddr("tcp", r.RemoteAddr)
 	if err != nil {
 		logClient(s.logger.Error(), r).Err(err).Msg("Failed to resolve client address")
@@ -315,20 +320,13 @@ func (s *Server) tryRedirectToEscort(w http.ResponseWriter, r *http.Request) boo
 		RawQuery: r.URL.RawQuery,
 	}
 
-	if r.URL.Path == "/"+playlistFilename {
-		s.serveManifestRedirect(w, r, &target)
-		return true
-	}
-
-	logClient(s.logger.Info(), r).Str("escort", target.Host).Msg("Redirecting HLS request to escort")
-	http.Redirect(w, r, target.String(), http.StatusMovedPermanently) // #nosec G710 -- host is the escort's address, not user input
+	s.serveManifestRedirect(w, r, &target)
 	return true
 }
 
 func (s *Server) serveManifestRedirect(w http.ResponseWriter, r *http.Request, target *url.URL) {
-	target.Path = r.URL.Path
-
 	w.Header().Set("Content-Type", "application/vnd.apple.mpegurl")
+	w.Header().Set("Cache-Control", "no-cache, no-store, must-revalidate")
 	w.WriteHeader(http.StatusOK)
 
 	targetURL := target.String()

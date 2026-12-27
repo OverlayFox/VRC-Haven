@@ -41,6 +41,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - removed untruthful line from ReadMe
 - removed unnecessary rtsp package which was left over from alpha testing
 
+### Fixed
+
+- the flagship no longer redirects HLS segment requests to an escort, which can't serve the flagship's segments and answered 404.
+- the escort redirect manifest is no longer cacheable, since the media playlist shares its URL.
+
 ## [alpha-0.0.1] - 2026-10-22
 
 ### Added
