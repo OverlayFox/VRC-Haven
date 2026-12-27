@@ -9,6 +9,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- added checks to the Media Foundation test player that the stream is live and never gets a finite duration, which VRChat players such as VideoTXL and USharpVideo rely on to not seek in it.
+
+### Changed
+
+- the HLS link no longer carries the passphrase and stream ID, the playlist is always served at `/vrchaven.m3u8`.
+- moved the README's e2e badge into the AV-Pro row and marked AV-Pro as not yet tested.
+
+### Fixed
+
+- the flagship no longer redirects HLS segment requests to an escort, which can't serve the flagship's segments and answered 404.
+- the escort redirect manifest is no longer cacheable, since the media playlist shares its URL.
+
+## [alpha-0.1.0] - 2026-12-26
+
+### Added
+
 - implemented minimum SRT latency for calling clients
 - added `CodeQL Advanced` to create security reports automatically.
 - added Dependabot version updates for Go modules, GitHub Actions and Docker images.
@@ -17,15 +33,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - added `make ansible-setup`, `make ansible-deploy` and `make ansible-destroy`.
 - added end-to-end tests (`make e2e`, build tag `e2e`) that publish a pre-encoded test clip over SRT and check the HLS output against what Windows Media Foundation, the backend of VRChat's AV-Pro player on PC, needs.
 - added a Windows CI job that plays the HLS stream through Windows Media Foundation with a small .NET test player in `test/mfplayer`.
-- added checks to the Media Foundation test player that the stream is live and never gets a finite duration, which VRChat players such as VideoTXL and USharpVideo rely on to not seek in it.
 - added a Claude Code setup (`CLAUDE.md`, `.claude/`) with Go and video streaming reviewer agents, run by a hook before Claude commits Go changes, a `bug-ticket` agent and a `/haven-review` command.
 - added a CI check that rejects AI attribution in PR commits and descriptions, and a PR template that links the fixed issue.
 
 ### Changed
 
-- the HLS link no longer carries the passphrase and stream ID, the playlist is always served at `/vrchaven.m3u8`.
 - changed the README's SupportedPlayer section to be a table instead of a list.
-- moved the README's e2e badge into the AV-Pro row and marked AV-Pro as not yet tested.
 - the Ansible deployment reads all settings from one `scripts/ansible/haven.yml` instead of `credentials/<linode username>.yml` and `-e` flags.
 - the Ansible deployment has no default regions anymore and fails if an escort doesn't serve HLS after starting.
 - changed config system to now use `koanf` and be able to set defaults, distinguish between flagship, escort and shared required variables and validate variables more easily.
@@ -40,11 +53,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - removed untruthful line from ReadMe
 - removed unnecessary rtsp package which was left over from alpha testing
-
-### Fixed
-
-- the flagship no longer redirects HLS segment requests to an escort, which can't serve the flagship's segments and answered 404.
-- the escort redirect manifest is no longer cacheable, since the media playlist shares its URL.
 
 ## [alpha-0.0.1] - 2026-10-22
 
