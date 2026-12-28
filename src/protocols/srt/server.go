@@ -31,6 +31,9 @@ type server struct {
 
 	listener gosrt.Listener
 
+	// closeMtx keeps Dial from adding to wg once Close waits on it
+	closeMtx sync.Mutex
+
 	wg     sync.WaitGroup
 	ctx    context.Context
 	cancel context.CancelFunc
@@ -95,7 +98,7 @@ func (s *server) Start() {
 			case req := <-acceptCh:
 				connectionLogger := s.logger.With().Str("remote_addr", req.RemoteAddr().String()).Str("stream_id", req.StreamId()).Logger()
 				connectionLogger.Info().Msg("Accepted new SRT connection")
-				go func() {
+				s.wg.Go(func() {
 					conn, err := NewConnectionFromRequest(s.ctx, connectionLogger, s.haven, s.locator, req)
 					if err != nil {
 						connectionLogger.Error().Err(err).Msg("Failed to handle SRT connection")
@@ -107,13 +110,23 @@ func (s *server) Start() {
 						return
 					}
 					connectionLogger.Info().Msg("SRT connection added to haven")
-				}()
+				})
 			}
 		}
 	})
 }
 
 func (s *server) Dial(address string, streamID, passphrase string) error {
+	// Close waits for a running Dial, so the Flagship is not left with a connection nobody closes
+	s.closeMtx.Lock()
+	if s.ctx.Err() != nil {
+		s.closeMtx.Unlock()
+		return s.ctx.Err()
+	}
+	s.wg.Add(1)
+	s.closeMtx.Unlock()
+	defer s.wg.Done()
+
 	config := gosrt.DefaultConfig()
 	if streamID != "" {
 		config.StreamId = streamID
@@ -155,6 +168,12 @@ func (s *server) Dial(address string, streamID, passphrase string) error {
 		return fmt.Errorf("failed to create SRT connection: %w", err)
 	}
 
+	// Close also waits until the Flagship was told that this connection is gone, the listener only does that for accepted ones
+	s.wg.Go(func() {
+		<-connection.GetCtx().Done()
+		_ = conn.Close()
+	})
+
 	if err := s.haven.AddConnection(connection); err != nil {
 		connection.Close()
 		return fmt.Errorf("failed to add SRT connection to haven: %w", err)
@@ -168,9 +187,12 @@ func (s *server) dialFlagship(address string, config gosrt.Config) (gosrt.Conn, 
 	tries := 0
 	backoff := initialBackoff
 	for {
-		conn, err := gosrt.Dial("srt", address, config)
+		conn, err := gosrt.DialWithContext(s.ctx, "srt", address, config)
 		if err == nil {
 			return conn, nil
+		}
+		if s.ctx.Err() != nil {
+			return nil, s.ctx.Err()
 		}
 		tries++
 		s.logger.Warn().Err(err).Int("attempt", tries).Int64("backoff_ms", backoff.Milliseconds()).Msg("Failed to establish connection with Flagship SRT server, retrying")
@@ -185,7 +207,9 @@ func (s *server) dialFlagship(address string, config gosrt.Config) (gosrt.Conn, 
 
 func (s *server) Close() {
 	s.listener.Close()
+	s.closeMtx.Lock()
 	s.cancel()
+	s.closeMtx.Unlock()
 	s.wg.Wait()
 
 	s.logger.Info().Msg("SRT server closed")

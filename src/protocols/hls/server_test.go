@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/rs/zerolog"
 
@@ -144,5 +145,51 @@ func TestFlagshipDoesNotRedirectSegment(t *testing.T) {
 	}
 	if rec.Code != http.StatusNotFound {
 		t.Errorf("status %d, want 404 from the flagship's own stream", rec.Code)
+	}
+}
+
+func TestCloseDoesNotWaitForStalledClient(t *testing.T) {
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr := l.Addr().String()
+	_ = l.Close()
+
+	var config hls.Config
+	config.SetDefaults()
+	config.Address = "127.0.0.1"
+	config.Port = l.Addr().(*net.TCPAddr).Port
+	s, err := hls.New(t.Context(), zerolog.Nop(), config, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Start()
+
+	var client net.Conn
+	for range 100 {
+		if client, err = net.Dial("tcp", addr); err == nil {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer client.Close()
+	// A request that never completes keeps the connection active
+	if _, err := client.Write([]byte("GET /vrchaven.m3u8 HTTP/1.1\r\n")); err != nil {
+		t.Fatal(err)
+	}
+
+	closed := make(chan struct{})
+	go func() {
+		s.Close()
+		close(closed)
+	}()
+	select {
+	case <-closed:
+	case <-time.After(hls.ShutdownTimeout + 1500*time.Millisecond):
+		t.Fatal("Close is blocked by a stalled client")
 	}
 }

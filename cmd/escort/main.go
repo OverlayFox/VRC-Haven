@@ -8,6 +8,7 @@ import (
 	"os/signal"
 	"strconv"
 	"strings"
+	"syscall"
 
 	"github.com/rs/zerolog"
 
@@ -67,6 +68,7 @@ func main() {
 			return
 		}
 		dashboardServer.Start()
+		defer dashboardServer.Close()
 	}
 
 	if strings.TrimSpace(config.Haven.PublicAddress) == "" {
@@ -95,10 +97,14 @@ func main() {
 	reportSender.Start()
 
 	sig := make(chan os.Signal, 1)
-	signal.Notify(sig, os.Interrupt)
+	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
 	<-sig
+	signal.Stop(sig) // a second signal ends the process right away
 
-	logger.Info().Msg("Received interrupt signal, shutting down...")
-	reportSender.Close("received interrupt signal")
+	logger.Info().Msg("Received shutdown signal, shutting down...")
+	reportSender.Close("received shutdown signal")
+	srtServer.Close()
+	hlsServer.Close()
+	haven.Close()
 	cancel()
 }

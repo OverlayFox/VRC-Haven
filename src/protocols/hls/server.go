@@ -17,6 +17,9 @@ import (
 	"github.com/OverlayFox/VRC-Haven/src/types"
 )
 
+// shutdownTimeout is how long Close lets running responses finish before it cuts them off.
+const shutdownTimeout = time.Second
+
 type Server struct {
 	logger zerolog.Logger
 	config Config
@@ -91,7 +94,12 @@ func (s *Server) Start() {
 func (s *Server) Close() {
 	s.cancel()
 
-	_ = s.httpServer.Shutdown(context.Background())
+	ctx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
+	defer cancel()
+	if err := s.httpServer.Shutdown(ctx); err != nil {
+		s.logger.Warn().Err(err).Msg("HLS clients did not finish in time, closing their connections")
+		_ = s.httpServer.Close()
+	}
 	s.wg.Wait()
 
 	s.connMtx.Lock()

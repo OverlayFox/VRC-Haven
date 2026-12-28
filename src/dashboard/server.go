@@ -19,6 +19,8 @@ import (
 //go:embed static
 var staticFiles embed.FS
 
+const shutdownTimeout = time.Second
+
 // Section is one panel of the dashboard. Key selects the renderer in static/app.js, sections without one are shown as raw JSON.
 type Section struct {
 	Key   string
@@ -94,7 +96,11 @@ func (s *Server) Start() {
 }
 
 func (s *Server) Close() {
-	_ = s.httpServer.Shutdown(context.Background())
+	ctx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
+	defer cancel()
+	if err := s.httpServer.Shutdown(ctx); err != nil {
+		_ = s.httpServer.Close()
+	}
 	s.wg.Wait()
 
 	s.logger.Info().Msg("Dashboard server stopped")

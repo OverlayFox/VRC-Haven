@@ -202,3 +202,27 @@ func TestPublisherDisconnectsRightAfterConnecting(t *testing.T) {
 		}
 	}
 }
+
+func TestPublisherConnectsWhileHavenCloses(t *testing.T) {
+	// The publisher only sometimes lands in the middle of Close, so it takes many attempts to hit.
+	for range 500 {
+		h, err := haven.NewHaven(t.Context(), zerolog.Nop(), haven.Config{IsFlagship: true}, nil, "passphrase", "ingest")
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		added := make(chan error, 1)
+		go func() { added <- h.AddConnection(newStubPublisher(t)) }()
+		h.Close()
+
+		if err := <-added; err != nil && !errors.Is(err, types.ErrHavenClosed) {
+			t.Fatal(err)
+		}
+		if _, err := h.GetPublisher(); !errors.Is(err, types.ErrPublisherNotFound) {
+			t.Fatalf("GetPublisher after Close = %v, want ErrPublisherNotFound", err)
+		}
+		if err := h.AddConnection(newStubPublisher(t)); !errors.Is(err, types.ErrHavenClosed) {
+			t.Fatalf("AddConnection after Close = %v, want ErrHavenClosed", err)
+		}
+	}
+}
