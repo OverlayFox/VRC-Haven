@@ -14,6 +14,8 @@ Self-hosted streaming network for VRChat, written in Go. A flagship takes one SR
 - **Tests are fair game.** Unit and e2e tests may be written fully by AI to lock in behaviour.
 - **No AI attribution anywhere.** No `Co-Authored-By` trailers for an AI, and no "Generated with" lines in commits, PRs or issues. The human who pushes the code owns it.
 - Every PR updates [CHANGELOG.md](CHANGELOG.md) under `[Unreleased]`, because CI checks for it.
+  - Keep each line short, simple and direct about what it fixed or changed.
+  - If a ticket exists, start the line with a link to it: `[#86](https://github.com/OverlayFox/VRC-Haven/issues/86) - description goes here`.
 
 ## Bugs
 
