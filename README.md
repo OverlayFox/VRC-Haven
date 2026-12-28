@@ -251,14 +251,16 @@ For more options, see [`scripts/ansible/README.md`](scripts/ansible/README.md).
 - [x] Move from RTSP to HLS due to VRC not implementing RTSP return codes
 - [x] Web interface for monitoring
 - [x] Configurable passphrase and stream ID
-- [ ] Add UPnP for easier usability by normal users
-- [ ] Allow only a certain amount of viewers per node
-- [ ] Add Windows frontend
-- [ ] Syncing between SRT-Servers and HLS clients
-- [ ] Pirate Mode - allows server to only broadcast the HLS signal on LAN
-- [ ] SRT chaining - allows nodes to pull SRT streams from other nodes
-- [ ] Allow any escort to be promoted to a flagship if no flagship exists yet
-- [ ] When an escort disconnects, its viewers should be redirected to a different escort instead of dropped
+- [ ] [#128](https://github.com/OverlayFox/VRC-Haven/issues/128) - Add UPnP for easier usability by normal users
+- [ ] [#77](https://github.com/OverlayFox/VRC-Haven/issues/77) - Allow only a certain amount of viewers per node
+- [ ] [#74](https://github.com/OverlayFox/VRC-Haven/issues/74) - Add Windows frontend
+- [ ] [#129](https://github.com/OverlayFox/VRC-Haven/issues/129) - Syncing between SRT-Servers and HLS clients
+- [ ] [#130](https://github.com/OverlayFox/VRC-Haven/issues/130) - Pirate Mode - allows server to only broadcast the HLS signal on LAN
+- [ ] [#131](https://github.com/OverlayFox/VRC-Haven/issues/131) - SRT chaining - allows nodes to pull SRT streams from other nodes
+- [ ] [#132](https://github.com/OverlayFox/VRC-Haven/issues/132) - Allow any escort to be promoted to a flagship if no flagship exists yet
+- [ ] [#133](https://github.com/OverlayFox/VRC-Haven/issues/133) - When an escort disconnects, its viewers should be redirected to a different escort instead of dropped
+- [ ] [#75](https://github.com/OverlayFox/VRC-Haven/issues/75) - Tell the publisher when the codec or keyframe interval is not supported
+- [ ] [#78](https://github.com/OverlayFox/VRC-Haven/issues/78) - Use FEC on the SRT links between flagship and escorts
 
 ## AI Disclosure
 
