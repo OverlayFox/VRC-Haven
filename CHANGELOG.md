@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - the flagship no longer redirects HLS segment requests to an escort, which can't serve the flagship's segments and answered 404.
 - the escort redirect manifest is no longer cacheable, since the media playlist shares its URL.
+- the flagship no longer locks up when the publisher disconnects after a viewer with a known location requested the stream.
 
 ## [alpha-0.1.0] - 2026-12-26
 

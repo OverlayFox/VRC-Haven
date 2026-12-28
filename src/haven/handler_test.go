@@ -2,6 +2,7 @@ package haven_test
 
 import (
 	"context"
+	"errors"
 	"net"
 	"testing"
 	"time"
@@ -112,4 +113,68 @@ func TestEscortReportsReachEscortStats(t *testing.T) {
 	waitForReport(t, h, func(r *types.ReportStatus) bool {
 		return r.Kind == types.ReportKindShutdown && r.Reason == "maintenance"
 	})
+}
+
+type stubPublisher struct {
+	*stubEscort
+
+	reading chan struct{} // closed on Read, which the haven only calls once the demuxer runs
+}
+
+func newStubPublisher(t *testing.T) *stubPublisher {
+	t.Helper()
+	return &stubPublisher{stubEscort: newStubEscort(t), reading: make(chan struct{})}
+}
+
+func (s *stubPublisher) GetType() types.ConnectionType { return types.ConnectionTypePublisher }
+
+func (s *stubPublisher) Read() chan packet.Packet {
+	close(s.reading)
+	return s.packets
+}
+
+type stubLocator struct{}
+
+func (stubLocator) GetLocation(net.Addr) (types.Location, error) {
+	return types.Location{Latitude: 52.5, Longitude: 13.4}, nil
+}
+
+func TestPublisherCanReconnectAfterClosestEscortLookup(t *testing.T) {
+	h, err := haven.NewHaven(t.Context(), zerolog.Nop(), haven.Config{IsFlagship: true, PublicAddress: "203.0.113.1"}, stubLocator{}, "passphrase", "ingest")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	first, second := newStubPublisher(t), newStubPublisher(t)
+	if err := h.AddConnection(first); err != nil {
+		t.Fatal(err)
+	}
+	if escort := h.GetClosestEscort(types.Location{Latitude: 48.1, Longitude: 11.6}); escort != nil {
+		t.Fatalf("closest escort = %v, want none", escort)
+	}
+	<-first.reading
+	first.Close()
+
+	// AddConnection blocks forever if the lookup leaked its lock, so it must not run on the test's goroutine.
+	reconnected := make(chan error, 1)
+	go func() {
+		for {
+			err := h.AddConnection(second)
+			if !errors.Is(err, types.ErrPublisherAlreadyExists) {
+				reconnected <- err
+				return
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+	}()
+
+	select {
+	case err := <-reconnected:
+		if err != nil {
+			t.Fatal(err)
+		}
+		h.Close()
+	case <-time.After(2 * time.Second):
+		t.Fatal("publisher could not reconnect")
+	}
 }

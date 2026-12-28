@@ -97,8 +97,8 @@ func (h *Haven) GetPublisher() (types.ConnectionSRT, error) {
 
 func (h *Haven) GetClosestEscort(location types.Location) types.ConnectionSRT {
 	h.publisherMtx.RLock()
+	defer h.publisherMtx.RUnlock()
 	if h.publisher == nil {
-		h.publisherMtx.RUnlock()
 		return nil
 	}
 
