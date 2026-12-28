@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"net"
-	"strings"
 	"sync"
 	"time"
 
@@ -31,7 +30,6 @@ type connection struct {
 	server   types.ProtocolServer
 	conn     goSrt.Conn
 	connType types.ConnectionType
-	isEscort bool
 
 	haven          types.Haven
 	location       types.Location
@@ -56,7 +54,6 @@ func NewConnection(upstreamCtx context.Context, logger zerolog.Logger, haven typ
 		server:   server,
 		conn:     conn,
 		connType: types.ConnectionTypePublishingEscort,
-		isEscort: true,
 
 		haven:   haven,
 		reports: report.NewChannel(conn),
@@ -64,13 +61,9 @@ func NewConnection(upstreamCtx context.Context, logger zerolog.Logger, haven typ
 		ctx:    ctx,
 		cancel: cancel,
 	}
-	c.writeDropLogger = newWriteDropLogger(c.logger)
+	c.writeDropLogger = types.NewDropLogger(c.logger)
 
-	// No waitgroup: this goroutine triggers connection close, avoiding deadlock.
-	go func() {
-		<-c.ctx.Done()
-		c.close()
-	}()
+	c.closeWhenDone()
 
 	return c, nil
 }
@@ -78,8 +71,6 @@ func NewConnection(upstreamCtx context.Context, logger zerolog.Logger, haven typ
 func NewConnectionFromRequest(upstreamCtx context.Context, logger zerolog.Logger, haven types.Haven, locator types.Locator, connReq goSrt.ConnRequest) (types.ConnectionSRT, error) {
 	c := &connection{
 		logger: logger,
-
-		isEscort: false,
 
 		haven: haven,
 	}
@@ -109,7 +100,7 @@ func NewConnectionFromRequest(upstreamCtx context.Context, logger zerolog.Logger
 		}
 		c.logger = c.logger.With().Str("hls_addr", c.advertisedAddr).Logger()
 	}
-	c.writeDropLogger = newWriteDropLogger(c.logger)
+	c.writeDropLogger = types.NewDropLogger(c.logger)
 
 	c.conn, err = connReq.Accept()
 	if err != nil {
@@ -120,11 +111,7 @@ func NewConnectionFromRequest(upstreamCtx context.Context, logger zerolog.Logger
 	// Created only once accepted, a rejected request would otherwise leave a child context on the server's context
 	c.ctx, c.cancel = context.WithCancel(upstreamCtx)
 
-	// No waitgroup: this goroutine triggers connection close, avoiding deadlock.
-	go func() {
-		<-c.ctx.Done()
-		c.close()
-	}()
+	c.closeWhenDone()
 
 	return c, nil
 }
@@ -213,7 +200,7 @@ func (c *connection) WritePacket(pkt packet.Packet) error {
 		}
 	}
 
-	if errors.Is(err, io.EOF) || strings.Contains(err.Error(), "use of closed network connection") {
+	if isClosedErr(err) {
 		c.logger.Info().Err(err).Msg("SRT connection closed by peer or internally")
 		c.Close()
 		return err
@@ -247,6 +234,14 @@ func (c *connection) Close() {
 	c.cancel()
 }
 
+// closeWhenDone uses no waitgroup: its goroutine triggers connection close, avoiding deadlock.
+func (c *connection) closeWhenDone() {
+	go func() {
+		<-c.ctx.Done()
+		c.close()
+	}()
+}
+
 func (c *connection) close() {
 	err := c.conn.Close()
 	if err != nil {
@@ -264,7 +259,7 @@ func (c *connection) read() (chan packet.Packet, chan error) {
 	c.wg.Go(func() {
 		defer close(pktCh)
 		defer close(errCh)
-		waitLogger := c.logger.Sample(&zerolog.BurstSampler{Burst: 1, Period: 5 * time.Second})
+		waitLogger := types.NewDropLogger(c.logger)
 
 		for {
 			if c.ctx.Err() != nil {
@@ -283,8 +278,8 @@ func (c *connection) read() (chan packet.Packet, chan error) {
 			if err != nil {
 				var netErr net.Error
 				switch {
-				case errors.Is(err, io.EOF), strings.Contains(err.Error(), "use of closed network connection"):
-					if !c.isEscort {
+				case isClosedErr(err):
+					if c.connType != types.ConnectionTypePublishingEscort {
 						c.logger.Info().Err(err).Msg("SRT connection closed by peer or internally")
 					} else {
 						c.logger.Info().Err(err).Msg("SRT connection to flagship closed")
@@ -327,8 +322,4 @@ func (c *connection) read() (chan packet.Packet, chan error) {
 	})
 
 	return pktCh, errCh
-}
-
-func newWriteDropLogger(logger zerolog.Logger) zerolog.Logger {
-	return logger.Sample(&zerolog.BurstSampler{Burst: 1, Period: 5 * time.Second})
 }

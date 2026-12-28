@@ -175,8 +175,8 @@ func (t *viewerTracker) check(now time.Time, info playlistInfo, hasInfo bool) {
 	for key, v := range t.viewers {
 		if now.Sub(v.lastSeen) > viewerIdleTimeout {
 			event := t.logger.Info()
-			if hasInfo && v.segmentRequests > 0 && info.newestSeq >= v.lastSegmentSeq {
-				event = event.Uint64("segments_behind_live", info.newestSeq-v.lastSegmentSeq)
+			if behind, ok := v.behindLive(info, hasInfo); ok {
+				event = event.Uint64("segments_behind_live", behind)
 			}
 			v.log(event, now).Int("viewers", len(t.viewers)-1).Msg("HLS viewer stopped requesting")
 			delete(t.viewers, key)

@@ -25,7 +25,20 @@ var (
 	}
 )
 
-func GetPublicIP(ctx context.Context) (netip.Addr, error) {
+// ResolvePublicAddress looks up the public IP if no address is configured.
+func (c *Config) ResolvePublicAddress(ctx context.Context) error {
+	if strings.TrimSpace(c.PublicAddress) != "" {
+		return nil
+	}
+	addr, err := getPublicIP(ctx)
+	if err != nil {
+		return err
+	}
+	c.PublicAddress = addr.String()
+	return nil
+}
+
+func getPublicIP(ctx context.Context) (netip.Addr, error) {
 	// shuffle a copy so no single provider is always hit first and the shared slice is never mutated
 	order := slices.Clone(providers)
 	rand.Shuffle(len(order), func(i, j int) { order[i], order[j] = order[j], order[i] }) //nolint:gosec // provider order only spreads load, predictability has no security impact

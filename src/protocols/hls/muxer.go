@@ -12,12 +12,15 @@ const (
 	videoPID uint16 = 0x100
 	audioPID uint16 = 0x101
 
+	// tsClockRate is the fixed 90kHz MPEG-TS clock all PES timestamps run on, regardless of the audio sample rate.
+	tsClockRate = 90000
+
 	// tsClockOffset shifts all PTS/DTS ahead of the PCR (90kHz ticks). With PCR == DTS
 	// every frame is "due" the instant it arrives, which strict hardware/TV decoders
 	// treat as buffer underflow, and audio lagging video would be late. It adds no
 	// playback latency since HLS players buffer by segment, not by PCR. Same as ffmpeg's
 	// default mux delay.
-	tsClockOffset = 90000 * 7 / 10
+	tsClockOffset = tsClockRate * 7 / 10
 
 	naluTypeSPS = 7
 	naluTypePPS = 8

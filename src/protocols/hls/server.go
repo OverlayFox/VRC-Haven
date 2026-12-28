@@ -26,8 +26,6 @@ type Server struct {
 	haven   types.Haven
 	locator types.Locator
 
-	isFlagship bool
-
 	// stream outlives connections, so players keep one playlist across publisher reconnects
 	stream     *liveStream
 	connection *Connection
@@ -53,9 +51,8 @@ func New(upstreamCtx context.Context, logger zerolog.Logger, config Config, have
 		logger: logger,
 		config: config,
 
-		haven:      haven,
-		locator:    locator,
-		isFlagship: config.IsFlagship,
+		haven:   haven,
+		locator: locator,
 
 		stream: newLiveStream(logger),
 
@@ -72,10 +69,6 @@ func New(upstreamCtx context.Context, logger zerolog.Logger, config Config, have
 	}
 
 	return s, nil
-}
-
-func (s *Server) Dial(address, streamID, passphrase string) error {
-	return errors.New("HLS server does not support dialing out to other servers")
 }
 
 func (s *Server) Start() {
@@ -236,14 +229,11 @@ func (s *Server) serveHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var location types.Location
-	if s.isFlagship {
-		if s.tryRedirectToEscort(w, r) {
-			return
-		}
+	if s.config.IsFlagship && s.tryRedirectToEscort(w, r) {
+		return
 	}
 
-	conn := s.feedStream(r, location)
+	conn := s.feedStream(r)
 	if conn == nil {
 		// No publisher, players still get the playlist held for it to reconnect
 		s.stream.handleHTTP(w, r, nil)
@@ -253,7 +243,7 @@ func (s *Server) serveHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 // feedStream returns the connection feeding the stream from the publisher, starting one if needed. It returns nil while no publisher is live.
-func (s *Server) feedStream(r *http.Request, location types.Location) *Connection {
+func (s *Server) feedStream(r *http.Request) *Connection {
 	s.connMtx.Lock()
 	defer s.connMtx.Unlock()
 
@@ -261,7 +251,7 @@ func (s *Server) feedStream(r *http.Request, location types.Location) *Connectio
 		return s.connection
 	}
 
-	conn := NewConnection(s.ctx, s.logger, location, s.stream)
+	conn := NewConnection(s.ctx, s.logger, s.stream)
 	if err := s.haven.AddConnection(conn); err != nil {
 		conn.Close() // releases its context and any goroutines a partial subscription started
 		if !errors.Is(err, types.ErrPublisherNotFound) {
@@ -337,8 +327,7 @@ func (s *Server) tryRedirectToEscort(w http.ResponseWriter, r *http.Request) boo
 }
 
 func (s *Server) serveManifestRedirect(w http.ResponseWriter, r *http.Request, target *url.URL) {
-	w.Header().Set("Content-Type", "application/vnd.apple.mpegurl")
-	w.Header().Set("Cache-Control", "no-cache, no-store, must-revalidate")
+	setPlaylistHeaders(w)
 	w.WriteHeader(http.StatusOK)
 
 	targetURL := target.String()

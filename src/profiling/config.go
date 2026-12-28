@@ -1,6 +1,6 @@
 package profiling
 
-import "fmt"
+import "github.com/OverlayFox/VRC-Haven/src/types"
 
 type Config struct {
 	Port    int
@@ -8,8 +8,5 @@ type Config struct {
 }
 
 func (c *Config) Validate() error {
-	if c.Port < 0 || c.Port > 65535 {
-		return fmt.Errorf("invalid port: %d", c.Port)
-	}
-	return nil
+	return types.ValidatePort(c.Port)
 }

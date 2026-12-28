@@ -13,7 +13,6 @@ import (
 )
 
 var (
-	ErrWrapAround   = errors.New("buffer wrapped, no frames available")
 	ErrOutOfRange   = errors.New("read out of bounds")
 	ErrNoSubscriber = errors.New("channel not subscribed")
 	ErrNoPayload    = errors.New("no payload at position")
@@ -42,7 +41,7 @@ func newCircularBuffer(logger zerolog.Logger, capacity int) *circularBuffer {
 	ctx, cancel := context.WithCancel(context.Background())
 	return &circularBuffer{
 		logger:     logger,
-		dropLogger: newDropLogger(logger),
+		dropLogger: types.NewDropLogger(logger),
 		frames:     make([]types.Frame, capacity),
 		writePos:   0,
 		cap:        capacity,
@@ -146,7 +145,7 @@ func (cb *circularBuffer) ReadFromPos(startPos int, upstreamCtx context.Context)
 				cb.logger.Error().Err(err).Msg("Failed to remove subscriber")
 			}
 		}()
-		dropLogger := newDropLogger(cb.logger)
+		dropLogger := types.NewDropLogger(cb.logger)
 		var dropped uint64
 		var history []types.Frame
 		cb.mtx.RLock()
@@ -166,16 +165,10 @@ func (cb *circularBuffer) ReadFromPos(startPos int, upstreamCtx context.Context)
 		for i, frame := range history {
 			select {
 			case <-cb.ctx.Done():
-				frame.Decommission()
-				for _, f := range history[i+1:] {
-					f.Decommission()
-				}
+				decommissionAll(history[i:])
 				return
 			case <-upstreamCtx.Done():
-				frame.Decommission()
-				for _, f := range history[i+1:] {
-					f.Decommission()
-				}
+				decommissionAll(history[i:])
 				return
 			case ch <- frame:
 			default:

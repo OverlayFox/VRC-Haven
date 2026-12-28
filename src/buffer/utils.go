@@ -3,17 +3,20 @@ package buffer
 import (
 	"encoding/binary"
 	"errors"
-	"time"
 
-	"github.com/rs/zerolog"
 	"github.com/yapingcat/gomedia/go-codec"
 
 	"github.com/OverlayFox/VRC-Haven/src/types"
 )
 
-// newDropLogger rate limits dropped frame warnings, which otherwise repeat for every frame while a reader lags.
-func newDropLogger(logger zerolog.Logger) zerolog.Logger {
-	return logger.Sample(&zerolog.BurstSampler{Burst: 1, Period: 5 * time.Second})
+func isIDR(nalu []byte) bool {
+	return codec.H264NaluType(nalu) == codec.H264_NAL_I_SLICE && codec.IsH264IDRFrame(nalu)
+}
+
+func decommissionAll(frames []types.Frame) {
+	for _, frame := range frames {
+		frame.Decommission()
+	}
 }
 
 func CloseAndDrain(ch chan types.Frame) {

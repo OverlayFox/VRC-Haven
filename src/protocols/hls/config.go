@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"math"
 	"time"
+
+	"github.com/OverlayFox/VRC-Haven/src/types"
 )
 
 type Config struct {
@@ -22,8 +24,8 @@ type Config struct {
 }
 
 func (c *Config) Validate() error {
-	if c.Port < 0 || c.Port > 65535 {
-		return fmt.Errorf("invalid port: %d", c.Port)
+	if err := types.ValidatePort(c.Port); err != nil {
+		return err
 	}
 	if !(c.MaxUploadMbps >= 0) || math.IsInf(c.MaxUploadMbps, 0) {
 		return fmt.Errorf("invalid max upload: %v Mbps", c.MaxUploadMbps)

@@ -28,8 +28,6 @@ type Connection struct {
 	// sampledLogger is for problems that can repeat on every frame
 	sampledLogger zerolog.Logger
 
-	location types.Location
-
 	seg       *segmenter
 	stream    *liveStream
 	createdAt time.Time
@@ -40,12 +38,11 @@ type Connection struct {
 	cancel context.CancelFunc
 }
 
-func NewConnection(upstreamCtx context.Context, logger zerolog.Logger, location types.Location, stream *liveStream) *Connection {
+func NewConnection(upstreamCtx context.Context, logger zerolog.Logger, stream *liveStream) *Connection {
 	ctx, cancel := context.WithCancel(upstreamCtx)
 	return &Connection{
 		logger:        logger,
-		sampledLogger: logger.Sample(&zerolog.BurstSampler{Burst: 5, Period: 10 * time.Second}),
-		location:      location,
+		sampledLogger: types.NewSampledLogger(logger),
 		stream:        stream,
 		createdAt:     time.Now(),
 		ctx:           ctx,
@@ -65,10 +62,6 @@ func (c *Connection) muxerPrimed() bool {
 	return c.seg != nil
 }
 
-func (c *Connection) StartPlay() error {
-	return nil
-}
-
 func (c *Connection) GetAddr() net.Addr {
 	// Dummy address since this multiplexer serves many HTTP clients.
 	return &net.TCPAddr{IP: net.ParseIP("0.0.0.0"), Port: 0}
@@ -83,7 +76,7 @@ func (c *Connection) GetCtx() context.Context {
 }
 
 func (c *Connection) GetLocation() types.Location {
-	return c.location
+	return types.Location{} // many viewers in different places share this connection
 }
 
 func (c *Connection) GetLogger() zerolog.Logger {
@@ -355,8 +348,8 @@ func (c *Connection) writeH264(frame types.Frame) error {
 		return fmt.Errorf("invalid DTS for H264 frame: %d", dtsNanos)
 	}
 
-	ptsTicks := (baseNanos * 90000) / 1000000000
-	dtsTicks := (dtsNanos * 90000) / 1000000000
+	ptsTicks := toTicks(baseNanos)
+	dtsTicks := toTicks(dtsNanos)
 
 	c.mtx.Lock()
 	defer c.mtx.Unlock()
@@ -382,8 +375,7 @@ func (c *Connection) writeAAC(frame types.Frame) error {
 		return fmt.Errorf("invalid PTS for AAC frame: %d", baseNanos)
 	}
 
-	// PES timestamps always run on the fixed 90kHz MPEG-TS clock, regardless of the audio sample rate.
-	ptsTicks := (baseNanos * 90000) / 1000000000
+	ptsTicks := toTicks(baseNanos)
 
 	c.mtx.Lock()
 	defer c.mtx.Unlock()

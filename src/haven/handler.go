@@ -128,17 +128,6 @@ func (h *Haven) GetClosestEscort(location types.Location) types.ConnectionSRT {
 	return closestEscort
 }
 
-func (h *Haven) GetViewer(conn net.Addr) (types.ConnectionRTSP, error) {
-	h.viewersMtx.RLock()
-	defer h.viewersMtx.RUnlock()
-
-	viewer, ok := h.viewers[conn]
-	if !ok {
-		return nil, types.ErrViewerNotFound
-	}
-	return viewer, nil
-}
-
 func (h *Haven) AddConnection(conn types.Connection) error {
 	switch conn.GetType() {
 	case types.ConnectionTypeEscort:
@@ -409,7 +398,7 @@ func (h *Haven) readFromPublisher(pipeline *sync.WaitGroup, publisher types.Conn
 	h.demuxerToBufferWrite(pipeline, buf, frameCh, errCh)
 
 	pipeline.Go(func() {
-		droppedLogger := h.logger.Sample(&zerolog.BurstSampler{Burst: 1, Period: 5 * time.Second})
+		droppedLogger := types.NewDropLogger(h.logger)
 		var droppedPackets uint64
 
 		publisherEgress := publisher.Read()
@@ -519,11 +508,4 @@ func peerStats(conn types.ConnectionSRT) types.PeerStats {
 		SRT:      conn.GetStats(),
 		Report:   conn.Reports().Latest(),
 	}
-}
-
-func (h *Haven) PublisherIsReady() bool {
-	h.publisherMtx.RLock()
-	defer h.publisherMtx.RUnlock()
-
-	return h.publisher != nil
 }

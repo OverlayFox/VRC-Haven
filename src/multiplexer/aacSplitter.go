@@ -13,10 +13,7 @@ import (
 	"github.com/OverlayFox/VRC-Haven/src/types"
 )
 
-const (
-	SamplesPerFrame = 1024
-	adtsHeaderSize  = 7
-)
+const SamplesPerFrame = 1024
 
 type AACFrameSplitter struct {
 	logger zerolog.Logger
@@ -33,13 +30,13 @@ type AACFrameSplitter struct {
 func NewAACFrameSplitter(logger zerolog.Logger, maxAudioDrift time.Duration) *AACFrameSplitter {
 	return &AACFrameSplitter{
 		logger:        logger,
-		sampledLogger: logger.Sample(&zerolog.BurstSampler{Burst: 5, Period: 10 * time.Second}),
+		sampledLogger: types.NewSampledLogger(logger),
 		maxAudioDrift: maxAudioDrift,
 	}
 }
 
 func (s *AACFrameSplitter) calculateFrameDuration(frameData []byte) (time.Duration, error) {
-	if len(frameData) < adtsHeaderSize {
+	if len(frameData) < types.ADTSHeaderSize {
 		return 0, errors.New("adts frame is too short")
 	}
 	var adtsHeader codec.ADTS_Frame_Header
@@ -62,7 +59,7 @@ func splitADTS(data []byte, onFrame func(aac []byte)) bool {
 	var header codec.ADTS_Frame_Header
 	for len(data) > 0 {
 		start := codec.FindSyncword(data, 0)
-		if start < 0 || len(data)-start < adtsHeaderSize {
+		if start < 0 || len(data)-start < types.ADTSHeaderSize {
 			return false
 		}
 		if start > 0 {
@@ -72,7 +69,7 @@ func splitADTS(data []byte, onFrame func(aac []byte)) bool {
 		header.Decode(data)
 		length := int(header.Variable_Header.Frame_length)
 		validRate := int(header.Fix_Header.Sampling_frequency_index) < len(codec.AAC_Sampling_Idx)
-		if length < adtsHeaderSize || length > len(data) || !validRate {
+		if length < types.ADTSHeaderSize || length > len(data) || !validRate {
 			return false
 		}
 		onFrame(data[:length])

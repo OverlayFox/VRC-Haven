@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+
+	"github.com/OverlayFox/VRC-Haven/src/types"
 )
 
 type Config struct {
@@ -17,8 +19,8 @@ type Config struct {
 }
 
 func (c *Config) Validate() error {
-	if c.Port < 0 || c.Port > 65535 {
-		return fmt.Errorf("invalid port: %d", c.Port)
+	if err := types.ValidatePort(c.Port); err != nil {
+		return err
 	}
 	if strings.TrimSpace(c.StreamID) == "" {
 		return errors.New("srt.StreamID is empty")

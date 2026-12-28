@@ -29,7 +29,6 @@ type subBuffer struct {
 	logger zerolog.Logger
 
 	circBuf *circularBuffer
-	cap     int
 
 	keyFrames *types.OrderedMap[time.Duration, int]
 	curPTS    time.Duration
@@ -54,7 +53,6 @@ func newBufferStream(logger zerolog.Logger, bufType types.BufferType) types.SubB
 	return &subBuffer{
 		logger:    logger,
 		circBuf:   newCircularBuffer(logger, BufCap),
-		cap:       BufCap,
 		keyFrames: types.NewOrderedMap[time.Duration, int](),
 		format:    types.FrameFormatUnknown,
 		bufType:   bufType,
@@ -104,7 +102,7 @@ func (b *subBuffer) writeVideo(frame types.Frame) error {
 		return true
 	})
 	for _, nalu := range nalus {
-		if codec.H264NaluType(nalu) == codec.H264_NAL_I_SLICE && codec.IsH264IDRFrame(nalu) {
+		if isIDR(nalu) {
 			idr = nalu
 			break
 		}
@@ -187,11 +185,11 @@ func (b *subBuffer) SubscribePTS(upstreamCtx context.Context, desiredPTS time.Du
 		return nil, types.ErrBufferNotReady
 	}
 
-	startPos, possiblePTS, err := b.getStartPosFromPTS(desiredPTS)
+	startPos, err := b.getStartPosFromPTS(desiredPTS)
 	if err != nil {
 		return nil, err
 	}
-	return b.subscribe(upstreamCtx, startPos, possiblePTS)
+	return b.subscribe(upstreamCtx, startPos)
 }
 
 func (b *subBuffer) SubscribeOffset(upstreamCtx context.Context, offsetToLive time.Duration) ([]types.BufferOutput, error) {
@@ -199,15 +197,15 @@ func (b *subBuffer) SubscribeOffset(upstreamCtx context.Context, offsetToLive ti
 		return nil, types.ErrBufferNotReady
 	}
 
-	startPos, possiblePTS, err := b.getClosestKeyFramePos(offsetToLive.Abs())
+	startPos, err := b.getClosestKeyFramePos(offsetToLive.Abs())
 	if err != nil {
 		return nil, err
 	}
-	return b.subscribe(upstreamCtx, startPos, possiblePTS)
+	return b.subscribe(upstreamCtx, startPos)
 }
 
-// Subscribe allows a subscriber to read frames from the buffer starting from a position determined by the provided offset to live.
-func (b *subBuffer) subscribe(upstreamCtx context.Context, startPos int, _ time.Duration) ([]types.BufferOutput, error) {
+// subscribe allows a subscriber to read frames from the buffer starting from startPos.
+func (b *subBuffer) subscribe(upstreamCtx context.Context, startPos int) ([]types.BufferOutput, error) {
 	ch, err := b.circBuf.ReadFromPos(startPos, upstreamCtx)
 	if err != nil {
 		return nil, err
@@ -240,25 +238,20 @@ func (b *subBuffer) subscribe(upstreamCtx context.Context, startPos int, _ time.
 
 		b.logger.Debug().Dur("prebuffer", preDur).Msg("Building prebuffer for new subscriber")
 
-		dropLogger := newDropLogger(b.logger)
+		dropLogger := types.NewDropLogger(b.logger)
 		var dropped uint64
 
-		drainPreBuf := func() {
-			for _, f := range preBuf {
-				f.Decommission()
-			}
-		}
 		for (lastPTS - firstFramePTS).Abs() < preDur {
 			select {
 			case <-b.ctx.Done():
-				drainPreBuf()
+				decommissionAll(preBuf)
 				return
 			case <-upstreamCtx.Done():
-				drainPreBuf()
+				decommissionAll(preBuf)
 				return
 			case frame, ok := <-ch:
 				if !ok {
-					drainPreBuf()
+					decommissionAll(preBuf)
 					return
 				}
 				preBuf = append(preBuf, frame)
@@ -268,12 +261,10 @@ func (b *subBuffer) subscribe(upstreamCtx context.Context, startPos int, _ time.
 		for i, frame := range preBuf {
 			select {
 			case <-b.ctx.Done():
-				preBuf = preBuf[i:]
-				drainPreBuf()
+				decommissionAll(preBuf[i:])
 				return
 			case <-upstreamCtx.Done():
-				preBuf = preBuf[i:]
-				drainPreBuf()
+				decommissionAll(preBuf[i:])
 				return
 			case outCh <- frame:
 			default:
@@ -334,18 +325,18 @@ func (b *subBuffer) Close() {
 }
 
 // getClosestKeyFramePos finds the closest keyframe position to the target PTS, searching backwards from the newest keyframe.
-func (b *subBuffer) getClosestKeyFramePos(offset time.Duration) (pos int, pts time.Duration, err error) {
+func (b *subBuffer) getClosestKeyFramePos(offset time.Duration) (int, error) {
 	b.mtx.RLock()
 	defer b.mtx.RUnlock()
 
 	if b.keyFrames.Len() == 0 {
-		return 0, 0, errors.New("no keyframes in buffer")
+		return 0, errors.New("no keyframes in buffer")
 	}
 
 	targetPTS := b.curPTS - offset
 	keys := b.keyFrames.Keys()
 	newestIdx := len(keys) - 1
-	pts = keys[newestIdx]
+	pts := keys[newestIdx]
 	minDiff := (targetPTS - pts).Abs()
 	for i := newestIdx - 1; i >= 0; i-- {
 		k := keys[i]
@@ -359,45 +350,43 @@ func (b *subBuffer) getClosestKeyFramePos(offset time.Duration) (pos int, pts ti
 	}
 	pos, ok := b.keyFrames.Get(pts)
 	if !ok {
-		return 0, 0, fmt.Errorf("no keyframe for pts %s", pts)
+		return 0, fmt.Errorf("no keyframe for pts %s", pts)
 	}
-	return pos, pts, nil
+	return pos, nil
 }
 
 // getStartPosFromPTS finds the closest frame position to the target PTS, searching backwards from the newest position.
-func (b *subBuffer) getStartPosFromPTS(targetPTS time.Duration) (pos int, pts time.Duration, err error) {
+func (b *subBuffer) getStartPosFromPTS(targetPTS time.Duration) (int, error) {
 	b.mtx.RLock()
 	defer b.mtx.RUnlock()
 
 	if targetPTS > b.curPTS {
-		return 0, 0, fmt.Errorf("requested PTS '%s' is in the future relative to buffer current newest PTS '%s' in buffer", targetPTS, b.curPTS)
+		return 0, fmt.Errorf("requested PTS '%s' is in the future relative to buffer current newest PTS '%s' in buffer", targetPTS, b.curPTS)
 	}
 
 	newestFramePos := b.circBuf.newestKeyFramePos()
 	peeked, err := b.circBuf.peek(newestFramePos)
 	if err != nil {
-		return 0, 0, fmt.Errorf("failed to peek newest frame: %w", err)
+		return 0, fmt.Errorf("failed to peek newest frame: %w", err)
 	}
 	minDiff := (targetPTS - peeked.Header().Pts).Abs()
 	closestPos := newestFramePos
-	closestPTS := peeked.Header().Pts
-	for i := 1; i < b.cap; i++ {
-		pos := (newestFramePos - i + b.cap) % b.cap // this handles wrap-around correctly and walks backwards through the buffer
+	for i := 1; i < b.circBuf.cap; i++ {
+		pos := (newestFramePos - i + b.circBuf.cap) % b.circBuf.cap // this handles wrap-around correctly and walks backwards through the buffer
 		peekedFrame, err := b.circBuf.peek(pos)
 		if err != nil {
 			if errors.Is(err, ErrNoPayload) {
 				break // buffer hasn't been fully filled yet, so the latest frame is the closest we can get
 			}
-			return 0, 0, fmt.Errorf("failed to peek frame at pos %d: %w", pos, err)
+			return 0, fmt.Errorf("failed to peek frame at pos %d: %w", pos, err)
 		}
 		diff := (targetPTS - peekedFrame.Header().Pts).Abs()
 		if diff <= minDiff {
 			minDiff = diff
 			closestPos = pos
-			closestPTS = peekedFrame.Header().Pts
 		} else {
 			break
 		}
 	}
-	return closestPos, closestPTS, nil
+	return closestPos, nil
 }
