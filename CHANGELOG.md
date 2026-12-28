@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - the flagship no longer redirects HLS segment requests to an escort, which can't serve the flagship's segments and answered 404.
 - the escort redirect manifest is no longer cacheable, since the media playlist shares its URL.
+- [#89](https://github.com/OverlayFox/VRC-Haven/issues/89) - the flagship no longer locks up when the publisher disconnects.
 
 ## [alpha-0.1.0] - 2026-12-26
 
