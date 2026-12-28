@@ -7,7 +7,6 @@ import (
 	"os"
 	"os/signal"
 	"strconv"
-	"strings"
 	"syscall"
 
 	"github.com/rs/zerolog"
@@ -29,9 +28,6 @@ func main() {
 	config, err := src.LoadConfig(false)
 	if err != nil {
 		panic(fmt.Errorf("failed to parse config: %w", err))
-	}
-	if err := config.Validate(); err != nil {
-		panic(fmt.Errorf("failed to validate config: %w", err))
 	}
 	logger = logging.New("escort", config.Log.Level)
 	logger.Info().Msg("Starting in Escort mode")
@@ -71,12 +67,8 @@ func main() {
 		defer dashboardServer.Close()
 	}
 
-	if strings.TrimSpace(config.Haven.PublicAddress) == "" {
-		pubAddr, err := havenPkg.GetPublicIP(ctx)
-		if err != nil {
-			logger.Panic().Err(err).Msg("failed to get public IP address for escort, consider manually populating the `HAVEN_PUBLIC_ADDRESS` field")
-		}
-		config.Haven.PublicAddress = pubAddr.String()
+	if err := config.Haven.ResolvePublicAddress(ctx); err != nil {
+		logger.Panic().Err(err).Msg("failed to get public IP address, consider manually populating the `HAVEN_PUBLIC_ADDRESS` field")
 	}
 	if config.Haven.PublicPort == 0 {
 		config.Haven.PublicPort = config.HLS.Port

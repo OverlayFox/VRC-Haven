@@ -81,7 +81,7 @@ type segmenter struct {
 func newSegmenter(logger zerolog.Logger, mux *tsMuxer, stream *liveStream) *segmenter {
 	return &segmenter{
 		logger:        logger,
-		sampledLogger: logger.Sample(&zerolog.BurstSampler{Burst: 5, Period: 10 * time.Second}),
+		sampledLogger: types.NewSampledLogger(logger),
 		mux:           mux,
 		stream:        stream,
 		videoDTS:      timestampTracker{track: "video"},

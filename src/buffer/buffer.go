@@ -31,7 +31,7 @@ func (b *muxBuffer) IsReady() bool {
 	return b.videoBuf.IsReady() && b.audioBuf.IsReady()
 }
 
-// Write writes a frame to the appropriate buffer based on its codec and also to the interleaved buffer.
+// Write writes a frame to the appropriate buffer based on its codec.
 func (b *muxBuffer) Write(frame types.Frame) error {
 	defer frame.Decommission()
 

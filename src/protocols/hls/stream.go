@@ -174,8 +174,7 @@ func (s *liveStream) servePlaylist(w http.ResponseWriter, r *http.Request, conn 
 	default:
 		if conn == nil {
 			logClient(s.logger.Debug(), r).Msg("Playlist requested while no publisher is live")
-			w.Header().Set("Retry-After", noStreamRetryAfter)
-			http.Error(w, "No stream", http.StatusServiceUnavailable)
+			respondUnavailable(w, noStreamRetryAfter, "No stream")
 			return
 		}
 		if !s.waitReady(w, r, conn, ready) {
@@ -191,15 +190,13 @@ func (s *liveStream) servePlaylist(w http.ResponseWriter, r *http.Request, conn 
 
 	if !primed {
 		// The ended playlist was discarded between the ready check and now
-		w.Header().Set("Retry-After", noStreamRetryAfter)
-		http.Error(w, "No stream", http.StatusServiceUnavailable)
+		respondUnavailable(w, noStreamRetryAfter, "No stream")
 		return
 	}
 
 	s.viewers.playlistServed(r, info)
 
-	w.Header().Set("Content-Type", "application/vnd.apple.mpegurl")
-	w.Header().Set("Cache-Control", "no-cache, no-store, must-revalidate")
+	setPlaylistHeaders(w)
 	serveBytes(w, r, data)
 }
 
@@ -215,15 +212,13 @@ func (s *liveStream) waitReady(w http.ResponseWriter, r *http.Request, conn *Con
 		logClient(s.logger.Info(), r).Msg("Client gave up on playlist request while the stream was priming")
 	case <-conn.GetCtx().Done():
 		logClient(s.logger.Info(), r).Msg("Publisher left while the stream was priming")
-		w.Header().Set("Retry-After", noStreamRetryAfter)
-		http.Error(w, "Stream ended", http.StatusServiceUnavailable)
+		respondUnavailable(w, noStreamRetryAfter, "Stream ended")
 	case <-timer.C:
 		logClient(s.logger.Warn(), r).
 			Bool("muxer_primed", conn.muxerPrimed()).
 			Dur("since_connection_created", time.Since(conn.createdAt)).
 			Msg("Playlist request timed out waiting for the stream to prime")
-		w.Header().Set("Retry-After", "1")
-		http.Error(w, "Stream not primed yet", http.StatusServiceUnavailable)
+		respondUnavailable(w, "1", "Stream not primed yet")
 	}
 	return false
 }

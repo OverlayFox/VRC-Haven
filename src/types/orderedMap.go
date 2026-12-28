@@ -68,12 +68,3 @@ func (om *OrderedMap[K, V]) Len() int {
 func (om *OrderedMap[K, V]) Keys() []K {
 	return om.keys
 }
-
-// Values returns a slice of values in the order of their corresponding keys.
-func (om *OrderedMap[K, V]) Values() []V {
-	values := make([]V, 0, len(om.keys))
-	for _, key := range om.keys {
-		values = append(values, om.vals[key])
-	}
-	return values
-}

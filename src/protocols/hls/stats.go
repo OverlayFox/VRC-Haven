@@ -132,8 +132,7 @@ func (t *viewerTracker) snapshot(now time.Time, info playlistInfo, hasInfo bool)
 			SegmentRequests:    v.segmentRequests,
 			SegmentsNotFound:   v.notFound,
 		}
-		if hasInfo && v.segmentRequests > 0 && info.newestSeq >= v.lastSegmentSeq {
-			behind := info.newestSeq - v.lastSegmentSeq
+		if behind, ok := v.behindLive(info, hasInfo); ok {
 			vs.SegmentsBehindLive = &behind
 		}
 		stats = append(stats, vs)

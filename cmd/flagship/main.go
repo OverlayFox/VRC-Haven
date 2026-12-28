@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
-	"strings"
 	"syscall"
 
 	"github.com/rs/zerolog"
@@ -27,9 +26,6 @@ func main() {
 	if err != nil {
 		panic(fmt.Errorf("failed to parse config: %w", err))
 	}
-	if err := config.Validate(); err != nil {
-		panic(fmt.Errorf("failed to validate config: %w", err))
-	}
 
 	logger = logging.New("flagship", config.Log.Level)
 	logger.Info().Msg("Starting in Flagship mode")
@@ -43,12 +39,8 @@ func main() {
 		return
 	}
 
-	if strings.TrimSpace(config.Haven.PublicAddress) == "" {
-		pubAddr, err := havenPkg.GetPublicIP(ctx)
-		if err != nil {
-			logger.Panic().Err(err).Msg("failed to get public IP address for escort, consider manually populating the `HAVEN_PUBLIC_ADDRESS` field")
-		}
-		config.Haven.PublicAddress = pubAddr.String()
+	if err := config.Haven.ResolvePublicAddress(ctx); err != nil {
+		logger.Panic().Err(err).Msg("failed to get public IP address, consider manually populating the `HAVEN_PUBLIC_ADDRESS` field")
 	}
 
 	haven, err := havenPkg.NewHaven(ctx, logger, config.Haven, locator, config.SRT.Passphrase, config.SRT.StreamID)

@@ -3,6 +3,7 @@ package srt
 import (
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"strconv"
 	"strings"
@@ -62,7 +63,7 @@ func resolveAdvertisedAddr(advertised string, remote net.Addr) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("invalid advertised HLS address '%s': %w", advertised, err)
 	}
-	if p, atoiErr := strconv.Atoi(port); atoiErr != nil || p < 1 || p > 65535 {
+	if p, atoiErr := strconv.Atoi(port); atoiErr != nil || p < 1 || p > types.MaxPort {
 		return "", fmt.Errorf("invalid advertised HLS port '%s'", port)
 	}
 
@@ -124,6 +125,10 @@ func validateConnectionRequest(haven types.Haven, req goSrt.ConnRequest, streamI
 	}
 
 	return nil
+}
+
+func isClosedErr(err error) bool {
+	return errors.Is(err, io.EOF) || strings.Contains(err.Error(), "use of closed network connection")
 }
 
 func latencyFromRTT(conn goSrt.Conn) (wanted, negotiated time.Duration) {

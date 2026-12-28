@@ -2,7 +2,8 @@ package dashboard
 
 import (
 	"errors"
-	"fmt"
+
+	"github.com/OverlayFox/VRC-Haven/src/types"
 )
 
 type Config struct {
@@ -25,8 +26,8 @@ func (c Config) Validate() error {
 	if c.Username != "" && c.Password == "" {
 		return errors.New("password is required when username is set")
 	}
-	if c.Port < 0 || c.Port > 65535 {
-		return fmt.Errorf("invalid port: %d", c.Port)
+	if err := types.ValidatePort(c.Port); err != nil {
+		return err
 	}
 	return nil
 }

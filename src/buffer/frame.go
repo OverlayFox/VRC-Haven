@@ -44,22 +44,14 @@ func (f *muxFrame) Header() *types.FrameHeader {
 	return &f.hdr
 }
 
-func (f *muxFrame) SetData(data []byte) {
-	f.payload = bytes.Clone(data)
-}
-
 func (f *muxFrame) Data() []byte {
 	return f.payload
-}
-
-func (f *muxFrame) Len() uint64 {
-	return uint64(len(f.payload))
 }
 
 func (f *muxFrame) IsKeyFrame() bool {
 	isKF := false
 	codec.SplitFrameWithStartCode(f.Data(), func(nalu []byte) bool {
-		if codec.H264NaluType(nalu) == codec.H264_NAL_I_SLICE && codec.IsH264IDRFrame(nalu) {
+		if isIDR(nalu) {
 			isKF = true
 			return false
 		}

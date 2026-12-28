@@ -2,7 +2,8 @@ package haven
 
 import (
 	"errors"
-	"fmt"
+
+	"github.com/OverlayFox/VRC-Haven/src/types"
 )
 
 type Config struct {
@@ -16,15 +17,15 @@ type Config struct {
 }
 
 func (c *Config) Validate() error {
-	if c.PublicPort < 0 || c.PublicPort > 65535 {
-		return fmt.Errorf("invalid port: %d", c.PublicPort)
+	if err := types.ValidatePort(c.PublicPort); err != nil {
+		return err
 	}
 	if !c.IsFlagship {
 		if c.FlagshipAddress == "" {
 			return errors.New("flagship address is required")
 		}
-		if c.FlagshipPort < 0 || c.FlagshipPort > 65535 {
-			return fmt.Errorf("invalid port: %d", c.FlagshipPort)
+		if err := types.ValidatePort(c.FlagshipPort); err != nil {
+			return err
 		}
 	}
 	return nil

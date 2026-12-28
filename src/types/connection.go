@@ -2,7 +2,6 @@ package types
 
 import (
 	"context"
-	"encoding/json"
 	"net"
 	"net/http"
 
@@ -32,28 +31,11 @@ func (c ConnectionType) String() string {
 	return string(c)
 }
 
-func (ct ConnectionType) MarshalJSON() ([]byte, error) {
-	return json.Marshal(ct.String())
-}
-
-func (ct *ConnectionType) UnmarshalJSON(data []byte) error {
-	var str string
-	if err := json.Unmarshal(data, &str); err != nil {
-		return err
-	}
-	*ct = ConnectionTypeFromString(str)
-	return nil
-}
-
 func ConnectionTypeFromString(s string) ConnectionType {
 	if t, ok := connectionTypeStrings[s]; ok {
 		return t
 	}
 	return ConnectionTypeUnknown
-}
-
-func (c ConnectionType) IsFlagship() bool {
-	return c == ConnectionTypePublisher
 }
 
 type Connection interface {
@@ -81,6 +63,5 @@ type ConnectionSRT interface {
 type ConnectionRTSP interface {
 	Connection
 	Write(stream []BufferOutput) error
-	StartPlay() error
 	HandleHTTP(w http.ResponseWriter, r *http.Request)
 }

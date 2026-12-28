@@ -2,6 +2,7 @@ package hls
 
 import (
 	"errors"
+	"net/http"
 
 	"github.com/bluenviron/mediacommon/v2/pkg/codecs/mpeg4audio"
 	"github.com/yapingcat/gomedia/go-codec"
@@ -20,10 +21,10 @@ func ExtractSPSPPS(frame types.Frame) (sps, pps []byte, err error) {
 		naluType := nalu[0] & 0x1F
 
 		switch naluType {
-		case 7: // SPS
+		case naluTypeSPS:
 			sps = make([]byte, len(nalu))
 			copy(sps, nalu)
-		case 8: // PPS
+		case naluTypePPS:
 			pps = make([]byte, len(nalu))
 			copy(pps, nalu)
 		}
@@ -44,7 +45,7 @@ func ExtractASC(frame types.Frame) (asc *mpeg4audio.AudioSpecificConfig, err err
 	}
 
 	data := frame.Data()
-	if len(data) < 7 {
+	if len(data) < types.ADTSHeaderSize {
 		return nil, errors.New("audio frame too short to contain valid ADTS header")
 	}
 
@@ -55,11 +56,32 @@ func ExtractASC(frame types.Frame) (asc *mpeg4audio.AudioSpecificConfig, err err
 	profile := ((data[2] >> 6) & 0x3) + 1 // AAC object type
 	sampleRateIdx := (data[2] >> 2) & 0xF
 	channelConfig := ((data[2] & 0x1) << 2) | ((data[3] >> 6) & 0x3)
-	sampleRates := []int{96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350}
 
 	return &mpeg4audio.AudioSpecificConfig{
 		Type:          mpeg4audio.ObjectType(profile),
-		SampleRate:    sampleRates[sampleRateIdx],
+		SampleRate:    codec.AAC_Sampling_Idx[sampleRateIdx],
 		ChannelConfig: channelConfig,
 	}, nil
+}
+
+func toTicks(nanos int64) int64 {
+	return (nanos * tsClockRate) / 1000000000
+}
+
+// behindLive returns how many segments v is behind the newest one. info is only valid if hasInfo is set.
+func (v *viewer) behindLive(info playlistInfo, hasInfo bool) (uint64, bool) {
+	if !hasInfo || v.segmentRequests == 0 || info.newestSeq < v.lastSegmentSeq {
+		return 0, false
+	}
+	return info.newestSeq - v.lastSegmentSeq, true
+}
+
+func setPlaylistHeaders(w http.ResponseWriter) {
+	w.Header().Set("Content-Type", "application/vnd.apple.mpegurl")
+	w.Header().Set("Cache-Control", "no-cache, no-store, must-revalidate")
+}
+
+func respondUnavailable(w http.ResponseWriter, retryAfter, msg string) {
+	w.Header().Set("Retry-After", retryAfter)
+	http.Error(w, msg, http.StatusServiceUnavailable)
 }
