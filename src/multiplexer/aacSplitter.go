@@ -55,7 +55,7 @@ func (s *AACFrameSplitter) calculateFrameDuration(frameData []byte) (time.Durati
 }
 
 // splitADTS replaces codec.SplitAACFrame, which panics or loops forever on damaged data.
-// It skips damaged data in front of a sync word, but drops the rest once a frame is cut off or has a bad length.
+// It skips damaged data in front of a sync word, but drops the rest once a frame is cut off or has a bad length or sample rate.
 // It returns false if anything was skipped or dropped.
 func splitADTS(data []byte, onFrame func(aac []byte)) bool {
 	intact := true
@@ -71,7 +71,8 @@ func splitADTS(data []byte, onFrame func(aac []byte)) bool {
 		}
 		header.Decode(data)
 		length := int(header.Variable_Header.Frame_length)
-		if length < adtsHeaderSize || length > len(data) {
+		validRate := int(header.Fix_Header.Sampling_frequency_index) < len(codec.AAC_Sampling_Idx)
+		if length < adtsHeaderSize || length > len(data) || !validRate {
 			return false
 		}
 		onFrame(data[:length])
