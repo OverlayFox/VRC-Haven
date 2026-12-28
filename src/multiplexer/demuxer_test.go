@@ -85,12 +85,13 @@ func (w *tsWriter) video(pts int64) []byte {
 	return append(w.pes(videoPID, 0xE0, pts, nalu), w.pes(videoPID, 0xE0, pts+3000, nalu)...)
 }
 
-func startDemuxer(t *testing.T, outputCap int) (chan packet.Packet, <-chan types.Frame, <-chan error) {
+func startDemuxer(t *testing.T, outputCap int, waitForData bool) (chan packet.Packet, <-chan types.Frame, <-chan error) {
 	t.Helper()
 	demuxer := multiplexer.NewMpegTsDemuxer(t.Context(), zerolog.Nop(), multiplexer.Settings{
 		InputBufferCap:  50,
 		OutputBufferCap: outputCap,
 		AudioDriftLimit: 20 * time.Millisecond,
+		WaitForData:     waitForData,
 	})
 	t.Cleanup(demuxer.Close)
 	pktChan := make(chan packet.Packet, 100)
@@ -147,7 +148,7 @@ func TestDemuxerSkipsBadData(t *testing.T) {
 	for name, bad := range tests {
 		t.Run(name, func(t *testing.T) {
 			w := newTSWriter(t)
-			pktChan, frames, _ := startDemuxer(t, 10)
+			pktChan, frames, _ := startDemuxer(t, 10, false)
 
 			// Split, since guessing the packet size fails when the first read is a single TS packet
 			tables := w.tables()
@@ -173,7 +174,7 @@ func TestDemuxerSkipsBadData(t *testing.T) {
 func TestDemuxerWaitsWhileOutputIsFull(t *testing.T) {
 	const amount = 50
 	w := newTSWriter(t)
-	pktChan, frames, _ := startDemuxer(t, 1)
+	pktChan, frames, _ := startDemuxer(t, 1, false)
 
 	sendTS(pktChan, w.tables())
 	for i := range int64(amount) {
@@ -207,7 +208,7 @@ func TestDemuxerGivesUpWithoutUsableData(t *testing.T) {
 			}
 			return append(data, w.audio(int64(22+second)*90_000)...)
 		}, multiplexer.ErrNoUsableVideo},
-		"no data yet": {func(*tsWriter, int) []byte { return nil }, nil},
+		"never any data": {func(*tsWriter, int) []byte { return nil }, multiplexer.ErrNoUsableVideo},
 		"data stops": {func(w *tsWriter, second int) []byte {
 			if second > 0 {
 				return nil
@@ -241,7 +242,7 @@ func TestDemuxerGivesUpWithoutUsableData(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				w := newTSWriter(t)
-				pktChan, _, errs := startDemuxer(t, 100)
+				pktChan, _, errs := startDemuxer(t, 100, false)
 				start := time.Now()
 				time.Sleep(500 * time.Millisecond) // send between the demuxer's checks
 
@@ -269,4 +270,27 @@ func TestDemuxerGivesUpWithoutUsableData(t *testing.T) {
 			})
 		})
 	}
+}
+
+func TestDemuxerWaitsForTheFirstData(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		pktChan, _, errs := startDemuxer(t, 100, true)
+		time.Sleep(time.Minute)
+		select {
+		case err := <-errs:
+			t.Fatalf("demuxer gave up before the first data: %v", err)
+		default:
+		}
+
+		sendTS(pktChan, newTSWriter(t).tables())
+		time.Sleep(6 * time.Second)
+		select {
+		case err := <-errs:
+			if !errors.Is(err, multiplexer.ErrNoUsableVideo) {
+				t.Fatalf("demuxer gave up with %v, want %v", err, multiplexer.ErrNoUsableVideo)
+			}
+		default:
+			t.Fatal("demuxer did not give up after the first data")
+		}
+	})
 }

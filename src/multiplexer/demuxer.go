@@ -36,6 +36,8 @@ type Settings struct {
 	InputBufferCap  int
 	OutputBufferCap int
 	AudioDriftLimit time.Duration
+	// WaitForData allows any amount of time until the first data, for an escort whose flagship has no publisher yet
+	WaitForData bool
 }
 
 type MpegTsDemuxer struct {
@@ -125,15 +127,14 @@ func (d *MpegTsDemuxer) StartDemuxer(pktChan chan packet.Packet) (chan types.Fra
 		defer buf.Close()
 		ticker := time.NewTicker(time.Second)
 		defer ticker.Stop()
-		received := false
+		counting := !d.settings.WaitForData
 		noVideoSeconds, noAudioSeconds := 0, 0
 		for {
 			select {
 			case <-d.ctx.Done():
 				return
 			case <-ticker.C:
-				// Only counts once data arrived, an escort waits here while the flagship has no publisher
-				if !received {
+				if !counting {
 					continue
 				}
 				noVideoSeconds++
@@ -146,7 +147,7 @@ func (d *MpegTsDemuxer) StartDemuxer(pktChan chan packet.Packet) (chan types.Fra
 				if !ok {
 					return
 				}
-				received = true
+				counting = true
 				if err := d.write(pkt); err != nil {
 					return // the buffer is only closed while the demuxer shuts down
 				}

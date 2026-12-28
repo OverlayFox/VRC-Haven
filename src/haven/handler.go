@@ -311,6 +311,7 @@ func (h *Haven) initPublisher() {
 		InputBufferCap:  50,
 		OutputBufferCap: 200,
 		AudioDriftLimit: 20 * time.Millisecond,
+		WaitForData:     h.publisher.GetType() == types.ConnectionTypePublishingEscort,
 	})
 }
 

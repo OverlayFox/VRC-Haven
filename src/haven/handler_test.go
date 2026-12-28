@@ -122,15 +122,16 @@ func TestEscortReportsReachEscortStats(t *testing.T) {
 type stubPublisher struct {
 	*stubEscort
 
-	reading chan struct{} // closed on Read, which the haven only calls once the demuxer runs
+	connType types.ConnectionType
+	reading  chan struct{} // closed on Read, which the haven only calls once the demuxer runs
 }
 
 func newStubPublisher(t *testing.T) *stubPublisher {
 	t.Helper()
-	return &stubPublisher{stubEscort: newStubEscort(t), reading: make(chan struct{})}
+	return &stubPublisher{stubEscort: newStubEscort(t), connType: types.ConnectionTypePublisher, reading: make(chan struct{})}
 }
 
-func (s *stubPublisher) GetType() types.ConnectionType { return types.ConnectionTypePublisher }
+func (s *stubPublisher) GetType() types.ConnectionType { return s.connType }
 
 func (s *stubPublisher) Read() chan packet.Packet {
 	close(s.reading)
@@ -260,4 +261,37 @@ func TestPublisherWithoutUsableDataIsDisconnected(t *testing.T) {
 		}
 		t.Fatal("publisher is still connected")
 	})
+}
+
+func TestOnlyAnEscortMayWaitForTheFirstData(t *testing.T) {
+	tests := map[types.ConnectionType]bool{
+		types.ConnectionTypePublisher:        true,
+		types.ConnectionTypePublishingEscort: false,
+	}
+
+	for connType, wantDisconnect := range tests {
+		t.Run(connType.String(), func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				h, err := haven.NewHaven(t.Context(), zerolog.Nop(), haven.Config{IsFlagship: true}, nil, "passphrase", "ingest")
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer h.Close()
+				publisher := newStubPublisher(t)
+				publisher.connType = connType
+				if err := h.AddConnection(publisher); err != nil {
+					t.Fatal(err)
+				}
+
+				time.Sleep(4900 * time.Millisecond)
+				if publisher.ctx.Err() != nil {
+					t.Fatal("disconnected before 5s")
+				}
+				time.Sleep(200 * time.Millisecond)
+				if got := publisher.ctx.Err() != nil; got != wantDisconnect {
+					t.Fatalf("disconnected after 5s without data = %t, want %t", got, wantDisconnect)
+				}
+			})
+		})
+	}
 }
