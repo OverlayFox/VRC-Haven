@@ -22,14 +22,14 @@ const (
 	maxTsClock    int64 = 1 << 33
 	MpegTsPktSize       = 188
 
-	// maxUnusableSeconds is how many seconds of data in a row may miss usable video or audio before the demuxer gives up.
+	// maxUnusableSeconds is how many seconds in a row may miss usable video or audio before the demuxer gives up.
 	maxUnusableSeconds = 5
 )
 
-// HLS only starts with both tracks, so missing one of them is as bad as missing both.
+// Playback always needs both tracks, so missing one of them is as bad as missing both.
 var (
-	ErrNoUsableVideo = fmt.Errorf("no usable H.264 video in %d seconds of data", maxUnusableSeconds)
-	ErrNoUsableAudio = fmt.Errorf("no usable AAC audio in %d seconds of data", maxUnusableSeconds)
+	ErrNoUsableVideo = fmt.Errorf("no usable H.264 video for %d seconds", maxUnusableSeconds)
+	ErrNoUsableAudio = fmt.Errorf("no usable AAC audio for %d seconds", maxUnusableSeconds)
 )
 
 type Settings struct {
@@ -132,12 +132,12 @@ func (d *MpegTsDemuxer) StartDemuxer(pktChan chan packet.Packet) (chan types.Fra
 			case <-d.ctx.Done():
 				return
 			case <-ticker.C:
-				// Seconds without any data don't count, an escort also waits here while the flagship has no publisher
-				if received {
-					noVideoSeconds++
-					noAudioSeconds++
+				// Only counts once data arrived, an escort waits here while the flagship has no publisher
+				if !received {
+					continue
 				}
-				received = false
+				noVideoSeconds++
+				noAudioSeconds++
 				if err := d.checkTracks(&noVideoSeconds, &noAudioSeconds); err != nil {
 					errChan <- err
 					return
@@ -148,11 +148,7 @@ func (d *MpegTsDemuxer) StartDemuxer(pktChan chan packet.Packet) (chan types.Fra
 				}
 				received = true
 				if err := d.write(pkt); err != nil {
-					select {
-					case errChan <- fmt.Errorf("packet write error: %w", err):
-					default:
-					}
-					return
+					return // the buffer is only closed while the demuxer shuts down
 				}
 			}
 		}

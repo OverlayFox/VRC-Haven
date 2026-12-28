@@ -207,7 +207,27 @@ func TestDemuxerGivesUpWithoutUsableData(t *testing.T) {
 			}
 			return append(data, w.audio(int64(22+second)*90_000)...)
 		}, multiplexer.ErrNoUsableVideo},
-		"no data": {func(*tsWriter, int) []byte { return nil }, nil},
+		"no data yet": {func(*tsWriter, int) []byte { return nil }, nil},
+		"data stops": {func(w *tsWriter, second int) []byte {
+			if second > 0 {
+				return nil
+			}
+			return append(w.video(0), w.audio(0)...)
+		}, multiplexer.ErrNoUsableVideo},
+		"video stops": {func(w *tsWriter, second int) []byte {
+			data := w.audio(int64(second) * 90_000)
+			if second == 0 {
+				data = append(data, w.video(0)...)
+			}
+			return data
+		}, multiplexer.ErrNoUsableVideo},
+		"audio stops": {func(w *tsWriter, second int) []byte {
+			data := w.video(int64(second) * 90_000)
+			if second == 0 {
+				data = append(data, w.audio(0)...)
+			}
+			return data
+		}, multiplexer.ErrNoUsableAudio},
 		"usable frames every 4s": {func(w *tsWriter, second int) []byte {
 			if second%4 == 0 {
 				pts := int64(second) * 90_000
@@ -223,11 +243,11 @@ func TestDemuxerGivesUpWithoutUsableData(t *testing.T) {
 				w := newTSWriter(t)
 				pktChan, _, errs := startDemuxer(t, 100)
 				start := time.Now()
-				sendTS(pktChan, w.tables())
 				time.Sleep(500 * time.Millisecond) // send between the demuxer's checks
 
 				for second := range 20 {
 					if data := tt.send(w, second); data != nil {
+						sendTS(pktChan, w.tables())
 						sendTS(pktChan, data)
 					}
 					time.Sleep(time.Second)

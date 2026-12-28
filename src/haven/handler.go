@@ -370,15 +370,15 @@ func (h *Haven) demuxerToBufferWrite(pipeline *sync.WaitGroup, publisher types.C
 				h.logger.Debug().Msg("Haven context done, closing demuxer")
 				return
 
-			case err := <-demuxerErrCh:
-				if err != nil {
-					h.logger.Error().Err(err).Msg("Demuxer error")
-				}
-				return
-
 			case frame, ok := <-demuxerEgress:
 				if !ok {
 					h.logger.Debug().Msg("Demuxer egress channel closed, stopping write to buffer")
+					// The demuxer sends its error before it closes the egress channel
+					select {
+					case err := <-demuxerErrCh:
+						h.logger.Error().Err(err).Msg("Demuxer error, disconnecting publisher")
+					default:
+					}
 					return
 				}
 

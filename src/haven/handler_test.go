@@ -1,9 +1,11 @@
 package haven_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"net"
+	"strings"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -12,6 +14,7 @@ import (
 	"github.com/rs/zerolog"
 
 	"github.com/OverlayFox/VRC-Haven/src/haven"
+	"github.com/OverlayFox/VRC-Haven/src/multiplexer"
 	"github.com/OverlayFox/VRC-Haven/src/report"
 	"github.com/OverlayFox/VRC-Haven/src/types"
 )
@@ -230,7 +233,8 @@ func TestPublisherConnectsWhileHavenCloses(t *testing.T) {
 
 func TestPublisherWithoutUsableDataIsDisconnected(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		h, err := haven.NewHaven(t.Context(), zerolog.Nop(), haven.Config{IsFlagship: true}, nil, "passphrase", "ingest")
+		var logs bytes.Buffer
+		h, err := haven.NewHaven(t.Context(), zerolog.New(&logs), haven.Config{IsFlagship: true}, nil, "passphrase", "ingest")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -247,6 +251,9 @@ func TestPublisherWithoutUsableDataIsDisconnected(t *testing.T) {
 				synctest.Wait()
 				if _, err := h.GetPublisher(); !errors.Is(err, types.ErrPublisherNotFound) {
 					t.Fatalf("GetPublisher after the disconnect = %v, want ErrPublisherNotFound", err)
+				}
+				if !strings.Contains(logs.String(), multiplexer.ErrNoUsableVideo.Error()) {
+					t.Fatalf("the reason for the disconnect is not logged:\n%s", logs.String())
 				}
 				return
 			}
