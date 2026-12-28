@@ -15,10 +15,13 @@ import (
 
 const (
 	SamplesPerFrame = 1024
+	adtsHeaderSize  = 7
 )
 
 type AACFrameSplitter struct {
 	logger zerolog.Logger
+	// sampledLogger is for problems that can repeat on every PES
+	sampledLogger zerolog.Logger
 
 	recentPTS     time.Duration
 	recentDTS     time.Duration
@@ -30,12 +33,13 @@ type AACFrameSplitter struct {
 func NewAACFrameSplitter(logger zerolog.Logger, maxAudioDrift time.Duration) *AACFrameSplitter {
 	return &AACFrameSplitter{
 		logger:        logger,
+		sampledLogger: logger.Sample(&zerolog.BurstSampler{Burst: 5, Period: 10 * time.Second}),
 		maxAudioDrift: maxAudioDrift,
 	}
 }
 
 func (s *AACFrameSplitter) calculateFrameDuration(frameData []byte) (time.Duration, error) {
-	if len(frameData) < 7 {
+	if len(frameData) < adtsHeaderSize {
 		return 0, errors.New("adts frame is too short")
 	}
 	var adtsHeader codec.ADTS_Frame_Header
@@ -48,6 +52,32 @@ func (s *AACFrameSplitter) calculateFrameDuration(frameData []byte) (time.Durati
 		return 0, errors.New("invalid sample rate: 0")
 	}
 	return time.Duration(SamplesPerFrame) * time.Second / time.Duration(rate), nil
+}
+
+// splitADTS replaces codec.SplitAACFrame, which panics or loops forever on damaged data.
+// It skips damaged data in front of a sync word, but drops the rest once a frame is cut off or has a bad length.
+// It returns false if anything was skipped or dropped.
+func splitADTS(data []byte, onFrame func(aac []byte)) bool {
+	intact := true
+	var header codec.ADTS_Frame_Header
+	for len(data) > 0 {
+		start := codec.FindSyncword(data, 0)
+		if start < 0 || len(data)-start < adtsHeaderSize {
+			return false
+		}
+		if start > 0 {
+			intact = false
+			data = data[start:]
+		}
+		header.Decode(data)
+		length := int(header.Variable_Header.Frame_length)
+		if length < adtsHeaderSize || length > len(data) {
+			return false
+		}
+		onFrame(data[:length])
+		data = data[length:]
+	}
+	return intact
 }
 
 func (s *AACFrameSplitter) SplitFrameWithTiming(pesData []byte, basePTS, baseDTS time.Duration) []types.Frame {
@@ -74,7 +104,7 @@ func (s *AACFrameSplitter) SplitFrameWithTiming(pesData []byte, basePTS, baseDTS
 	recentPTS := s.recentPTS
 	recentDTS := s.recentDTS
 
-	codec.SplitAACFrame(pesData, func(aacFrameData []byte) {
+	intact := splitADTS(pesData, func(aacFrameData []byte) {
 		duration, err := s.calculateFrameDuration(aacFrameData)
 		if err != nil {
 			s.logger.Error().Err(err).Msg("Failed to calculate AAC frame duration")
@@ -100,6 +130,12 @@ func (s *AACFrameSplitter) SplitFrameWithTiming(pesData []byte, basePTS, baseDTS
 	if len(frames) > 0 {
 		s.recentPTS = recentPTS
 		s.recentDTS = recentDTS
+	}
+
+	if !intact {
+		s.sampledLogger.Warn().Int("pes_bytes", len(pesData)).Msg("Dropped damaged AAC data")
+		// A lost frame can stay below maxAudioDrift, so take the timestamps of the next PES
+		s.isInitialized.Store(false)
 	}
 
 	return frames
