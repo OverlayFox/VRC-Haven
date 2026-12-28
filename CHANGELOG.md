@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- escorts can now send a stats packet to the flagship via SRT every second.
+- added `HLS_MAX_UPLOAD_MBPS`, an escort's upload limit for its viewers.
 - added checks to the Media Foundation test player that the stream is live and never gets a finite duration, which VRChat players such as VideoTXL and USharpVideo rely on to not seek in it.
 
 ### Changed

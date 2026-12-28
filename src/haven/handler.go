@@ -169,11 +169,22 @@ func (h *Haven) addEscort(conn types.ConnectionSRT) error {
 	h.escorts = append(h.escorts, conn)
 	h.escortMtx.Unlock()
 
-	// Escorts send no data, reading only notices the peer closing the connection, even while nothing is broadcast to it
+	// Escorts only send reports, reading also notices the peer closing the connection, even while nothing is broadcast to it
 	escortEgress := conn.Read()
 	h.wg.Go(func() {
+		escortLogger := conn.GetLogger()
+		unreadableLogger := escortLogger.Sample(&zerolog.BurstSampler{Burst: 1, Period: 10 * time.Second})
+		reports := conn.Reports()
 		for p := range escortEgress {
+			r, err := reports.Receive(p.Data())
 			p.Decommission()
+			if err != nil {
+				unreadableLogger.Debug().Err(err).Msg("Ignoring unreadable report from escort")
+				continue
+			}
+			if r.Kind == types.ReportKindShutdown {
+				escortLogger.Info().Str("reason", r.Reason).Msg("Escort is shutting down")
+			}
 		}
 	})
 
@@ -499,6 +510,7 @@ func peerStats(conn types.ConnectionSRT) types.PeerStats {
 		Location: conn.GetLocation(),
 		HLSAddr:  conn.GetAdvertisedAddr(),
 		SRT:      conn.GetStats(),
+		Report:   conn.Reports().Latest(),
 	}
 }
 

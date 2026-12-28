@@ -127,6 +127,18 @@ function renderIngest(peer, status) {
   );
 }
 
+function reportCells(report) {
+  if (!report) return [el("td", { class: "muted" }, "-"), el("td", { class: "muted" }, "-")];
+
+  const notes = [];
+  if (report.kind === "shutdown") notes.push(badge("shutting down", "bad"));
+  if (report.stale) notes.push(badge("no report for " + fmtDuration(report.age_ms), "warn"));
+  return [
+    el("td", { class: "num" }, report.viewers, notes.length ? el("div", {}, notes) : null),
+    el("td", {}, report.max_upload_mbps > 0 ? fmtMbps(report.max_upload_mbps) : "not set"),
+  ];
+}
+
 function renderEscorts(escorts, status) {
   const redirects = sectionData(status, "redirects");
   const redirectsByAddr = new Map((redirects ? redirects.escorts : []).map((r) => [r.hls_addr, r.count]));
@@ -138,6 +150,7 @@ function renderEscorts(escorts, status) {
       {},
       el("td", {}, e.hls_addr || "-", el("div", { class: "sub" }, "SRT " + e.addr)),
       el("td", {}, fmtLocation(e.location)),
+      ...reportCells(e.report),
       el("td", {}, fmtDuration(s.connected_for_ms)),
       el("td", { class: rttClass(s.rtt_ms) }, s.rtt_ms.toFixed(1) + " ms"),
       el("td", {}, fmtMbps(s.send_mbps)),
@@ -153,7 +166,7 @@ function renderEscorts(escorts, status) {
   return card(
     "Escorts (" + escorts.length + ")",
     table(
-      ["Escort", "Location", "Connected", "RTT", "Send rate", "Link capacity", "Send loss", "Retransmitted", "Dropped", "Send buffer", "Redirected"],
+      ["Escort", "Location", "Viewers", "Max upload", "Connected", "RTT", "Send rate", "Link capacity", "Send loss", "Retransmitted", "Dropped", "Send buffer", "Redirected"],
       rows,
       "No escorts connected.",
     ),

@@ -74,6 +74,8 @@ type ConnectionSRT interface {
 	// GetAdvertisedAddr returns the host:port an escort serves HLS on, empty for other connection types.
 	GetAdvertisedAddr() string
 	GetStats() SRTStats
+	// Reports must not send while WritePacket is in use on the same connection, gosrt's writes are not safe for concurrent use.
+	Reports() ReportChannel
 }
 
 type ConnectionRTSP interface {

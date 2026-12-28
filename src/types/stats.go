@@ -34,4 +34,6 @@ type PeerStats struct {
 	// HLSAddr is where an escort serves HLS to redirected viewers, empty for other peers
 	HLSAddr string   `json:"hls_addr,omitempty"`
 	SRT     SRTStats `json:"srt"`
+	// Report is the latest an escort sent, nil for other peers and until the first one arrives
+	Report *ReportStatus `json:"report,omitempty"`
 }

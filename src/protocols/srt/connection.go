@@ -14,6 +14,7 @@ import (
 	"github.com/datarhei/gosrt/packet"
 	"github.com/rs/zerolog"
 
+	"github.com/OverlayFox/VRC-Haven/src/report"
 	"github.com/OverlayFox/VRC-Haven/src/types"
 )
 
@@ -35,6 +36,7 @@ type connection struct {
 	haven          types.Haven
 	location       types.Location
 	advertisedAddr string
+	reports        types.ReportChannel
 
 	// writeFailingSince is when writes started failing with io.EOF, zero while they succeed
 	writeFailingSince time.Time
@@ -56,7 +58,8 @@ func NewConnection(upstreamCtx context.Context, logger zerolog.Logger, haven typ
 		connType: types.ConnectionTypePublishingEscort,
 		isEscort: true,
 
-		haven: haven,
+		haven:   haven,
+		reports: report.NewChannel(conn),
 
 		ctx:    ctx,
 		cancel: cancel,
@@ -113,6 +116,7 @@ func NewConnectionFromRequest(upstreamCtx context.Context, logger zerolog.Logger
 		connReq.Reject(goSrt.REJ_PEER)
 		return nil, fmt.Errorf("failed to accept SRT connection: %w", err)
 	}
+	c.reports = report.NewChannel(c.conn)
 	// Created only once accepted, a rejected request would otherwise leave a child context on the server's context
 	c.ctx, c.cancel = context.WithCancel(upstreamCtx)
 
@@ -169,6 +173,10 @@ func (c *connection) GetStats() types.SRTStats {
 		ByteSent:       s.Accumulated.ByteSent,
 		ByteRecv:       s.Accumulated.ByteRecv,
 	}
+}
+
+func (c *connection) Reports() types.ReportChannel {
+	return c.reports
 }
 
 func (c *connection) GetCtx() context.Context {
