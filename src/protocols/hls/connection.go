@@ -16,6 +16,13 @@ import (
 	"github.com/OverlayFox/VRC-Haven/src/types"
 )
 
+const (
+	// trackStallTimeout is how long one track waits for the other before it is written on its own.
+	trackStallTimeout = 1 * time.Second
+	// maxInterleaveWait is the timestamp gap from which the tracks no longer wait for each other.
+	maxInterleaveWait = 2 * time.Second
+)
+
 type Connection struct {
 	logger zerolog.Logger
 	// sampledLogger is for problems that can repeat on every frame
@@ -115,8 +122,10 @@ func (c *Connection) Write(streams []types.BufferOutput) error {
 	}
 	c.wg.Go(c.monitor)
 
-	c.handleFrames(videoCh, c.writeH264)
-	c.handleFrames(audioCh, c.writeAAC)
+	c.wg.Go(func() {
+		interleave(c.ctx, videoCh, audioCh, c.writeFrame)
+		c.cancel()
+	})
 
 	return nil
 }
@@ -230,25 +239,94 @@ func (c *Connection) primeMuxer(sps, pps []byte) error {
 	return nil
 }
 
-func (c *Connection) handleFrames(packetCh <-chan types.Frame, muxFunc func(frame types.Frame) error) {
-	c.wg.Go(func() {
-		for {
-			select {
-			case <-c.ctx.Done():
-				return
-			case frame, ok := <-packetCh:
-				if !ok {
-					c.cancel()
-					return
-				}
+// track holds at most one frame, which waits for the other track to catch up.
+type track struct {
+	frame   types.Frame
+	lastDTS time.Duration
+	seen    bool
+	missing bool
+}
 
-				if err := muxFunc(frame); err != nil {
-					c.sampledLogger.Error().Err(err).Msg("Failed to mux frame")
-				}
-				frame.Decommission()
+func (t *track) receive(frame types.Frame) {
+	t.frame = frame
+	t.lastDTS = frame.Header().Dts
+	t.seen = true
+	t.missing = false
+}
+
+func (t *track) mustWaitFor(other *track) bool {
+	if other.missing {
+		return false
+	}
+	lead := t.lastDTS - other.lastDTS
+	return !other.seen || (lead > 0 && lead <= maxInterleaveWait)
+}
+
+// interleave passes the frames of both tracks to write in timestamp order until a track ends or ctx is done.
+// A backlog is read faster than real time, so without this one track runs ahead and segments miss the other one.
+func interleave(ctx context.Context, videoCh, audioCh <-chan types.Frame, write func(types.Frame)) {
+	var video, audio track
+	defer func() {
+		for _, t := range []track{video, audio} {
+			if t.frame != nil {
+				t.frame.Decommission()
 			}
 		}
-	})
+	}()
+
+	stallTimer := time.NewTimer(trackStallTimeout)
+	defer stallTimer.Stop()
+
+	for {
+		if video.frame != nil && !video.mustWaitFor(&audio) {
+			write(video.frame)
+			video.frame = nil
+		}
+		if audio.frame != nil && !audio.mustWaitFor(&video) {
+			write(audio.frame)
+			audio.frame = nil
+		}
+
+		// Receiving from a nil channel blocks, so a track with a waiting frame is not read
+		nextVideo, nextAudio := videoCh, audioCh
+		if video.frame != nil {
+			nextVideo = nil
+		}
+		if audio.frame != nil {
+			nextAudio = nil
+		}
+
+		select {
+		case <-ctx.Done():
+			return
+		case frame, ok := <-nextVideo:
+			if !ok {
+				return
+			}
+			video.receive(frame)
+			stallTimer.Reset(trackStallTimeout)
+		case frame, ok := <-nextAudio:
+			if !ok {
+				return
+			}
+			audio.receive(frame)
+			stallTimer.Reset(trackStallTimeout)
+		case <-stallTimer.C:
+			video.missing = audio.frame != nil
+			audio.missing = video.frame != nil
+		}
+	}
+}
+
+func (c *Connection) writeFrame(frame types.Frame) {
+	write := c.writeAAC
+	if frame.Header().Cid == codec.CODECID_VIDEO_H264 {
+		write = c.writeH264
+	}
+	if err := write(frame); err != nil {
+		c.sampledLogger.Error().Err(err).Msg("Failed to mux frame")
+	}
+	frame.Decommission()
 }
 
 func (c *Connection) writeH264(frame types.Frame) error {
