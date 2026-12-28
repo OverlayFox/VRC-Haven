@@ -178,3 +178,27 @@ func TestPublisherCanReconnectAfterClosestEscortLookup(t *testing.T) {
 		t.Fatal("publisher could not reconnect")
 	}
 }
+
+func TestPublisherDisconnectsRightAfterConnecting(t *testing.T) {
+	h, err := haven.NewHaven(t.Context(), zerolog.Nop(), haven.Config{IsFlagship: true}, nil, "passphrase", "ingest")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer h.Close()
+
+	// The disconnect only sometimes beats the demuxer's start, so it takes many attempts to hit.
+	for range 500 {
+		publisher := newStubPublisher(t)
+		publisher.Close()
+		for {
+			err := h.AddConnection(publisher)
+			if err == nil {
+				break
+			}
+			if !errors.Is(err, types.ErrPublisherAlreadyExists) {
+				t.Fatal(err)
+			}
+			time.Sleep(10 * time.Microsecond)
+		}
+	}
+}

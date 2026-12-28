@@ -400,11 +400,12 @@ func (h *Haven) demuxerToBufferWrite(pipeline *sync.WaitGroup, buf types.Buffer,
 
 // readFromPublisher takes the publisher, demuxer and buffer as arguments, since the haven's fields are cleared while the pipeline shuts down.
 func (h *Haven) readFromPublisher(pipeline *sync.WaitGroup, publisher types.ConnectionSRT, demuxer *multiplexer.MpegTsDemuxer, buf types.Buffer) {
-	pipeline.Go(func() {
-		demuxerPktCh := make(chan packet.Packet, demuxerInputCap)
-		frameCh, errCh := demuxer.StartDemuxer(demuxerPktCh)
-		h.demuxerToBufferWrite(pipeline, buf, frameCh, errCh)
+	// Started outside the goroutine, otherwise a publisher that disconnects right away can close the demuxer while it starts
+	demuxerPktCh := make(chan packet.Packet, demuxerInputCap)
+	frameCh, errCh := demuxer.StartDemuxer(demuxerPktCh)
+	h.demuxerToBufferWrite(pipeline, buf, frameCh, errCh)
 
+	pipeline.Go(func() {
 		droppedLogger := h.logger.Sample(&zerolog.BurstSampler{Burst: 1, Period: 5 * time.Second})
 		var droppedPackets uint64
 
