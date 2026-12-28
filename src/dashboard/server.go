@@ -14,12 +14,12 @@ import (
 	"time"
 
 	"github.com/rs/zerolog"
+
+	"github.com/OverlayFox/VRC-Haven/src/types"
 )
 
 //go:embed static
 var staticFiles embed.FS
-
-const shutdownTimeout = time.Second
 
 // Section is one panel of the dashboard. Key selects the renderer in static/app.js, sections without one are shown as raw JSON.
 type Section struct {
@@ -96,7 +96,7 @@ func (s *Server) Start() {
 }
 
 func (s *Server) Close() {
-	ctx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
+	ctx, cancel := context.WithTimeout(context.Background(), types.ShutdownTimeout)
 	defer cancel()
 	if err := s.httpServer.Shutdown(ctx); err != nil {
 		_ = s.httpServer.Close()

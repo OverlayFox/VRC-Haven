@@ -11,7 +11,6 @@ const (
 	EndedPlaylistRetention  = endedPlaylistRetention
 	PlaylistMinSegments     = playlistMinSegments
 	TrackStallTimeout       = trackStallTimeout
-	ShutdownTimeout         = shutdownTimeout
 )
 
 var (

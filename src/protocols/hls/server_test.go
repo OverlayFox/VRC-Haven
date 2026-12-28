@@ -189,7 +189,7 @@ func TestCloseDoesNotWaitForStalledClient(t *testing.T) {
 	}()
 	select {
 	case <-closed:
-	case <-time.After(hls.ShutdownTimeout + 1500*time.Millisecond):
+	case <-time.After(types.ShutdownTimeout + 1500*time.Millisecond):
 		t.Fatal("Close is blocked by a stalled client")
 	}
 }
