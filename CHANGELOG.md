@@ -33,6 +33,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - [#108](https://github.com/OverlayFox/VRC-Haven/issues/108) - the flagship and escort now close their servers before they exit, and also shut down cleanly on SIGTERM.
 - [#113](https://github.com/OverlayFox/VRC-Haven/issues/113) - an escort no longer connects to the flagship again while it shuts down.
 - [#123](https://github.com/OverlayFox/VRC-Haven/issues/123) - the process no longer crashes when a publisher connects while the haven is closing.
+- [#91](https://github.com/OverlayFox/VRC-Haven/issues/91) - damaged data and tracks with an unsupported codec are now skipped instead of stopping the stream.
+- [#91](https://github.com/OverlayFox/VRC-Haven/issues/91) - a publisher whose stream has no usable H.264 video or no usable AAC audio for 5 seconds is now disconnected, so it can reconnect.
+- [#91](https://github.com/OverlayFox/VRC-Haven/issues/91) - an escort now also reconnects to the flagship after closing the connection itself, and logs when that fails.
+- [#91](https://github.com/OverlayFox/VRC-Haven/issues/91) - a lost packet can no longer produce a video frame with a timestamp that is hours off.
 
 ## [alpha-0.1.0] - 2026-12-26
 

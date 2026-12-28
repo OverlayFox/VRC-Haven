@@ -360,8 +360,10 @@ func (h *Haven) broadcastToEscorts(packet packet.Packet) []error {
 	return errs
 }
 
-func (h *Haven) demuxerToBufferWrite(pipeline *sync.WaitGroup, buf types.Buffer, demuxerEgress <-chan types.Frame, demuxerErrCh <-chan error) {
+func (h *Haven) demuxerToBufferWrite(pipeline *sync.WaitGroup, publisher types.ConnectionSRT, buf types.Buffer, demuxerEgress <-chan types.Frame, demuxerErrCh <-chan error) {
 	pipeline.Go(func() {
+		// Nothing reaches the viewers without the demuxer, so the publisher must notice and reconnect
+		defer publisher.Close()
 		for {
 			select {
 			case <-h.ctx.Done():
@@ -395,7 +397,7 @@ func (h *Haven) readFromPublisher(pipeline *sync.WaitGroup, publisher types.Conn
 	// Started outside the goroutine, otherwise a publisher that disconnects right away can close the demuxer while it starts
 	demuxerPktCh := make(chan packet.Packet, demuxerInputCap)
 	frameCh, errCh := demuxer.StartDemuxer(demuxerPktCh)
-	h.demuxerToBufferWrite(pipeline, buf, frameCh, errCh)
+	h.demuxerToBufferWrite(pipeline, publisher, buf, frameCh, errCh)
 
 	pipeline.Go(func() {
 		droppedLogger := types.NewDropLogger(h.logger)

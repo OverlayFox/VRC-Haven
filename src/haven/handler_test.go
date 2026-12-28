@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/datarhei/gosrt/packet"
@@ -225,4 +226,31 @@ func TestPublisherConnectsWhileHavenCloses(t *testing.T) {
 			t.Fatalf("AddConnection after Close = %v, want ErrHavenClosed", err)
 		}
 	}
+}
+
+func TestPublisherWithoutUsableDataIsDisconnected(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		h, err := haven.NewHaven(t.Context(), zerolog.Nop(), haven.Config{IsFlagship: true}, nil, "passphrase", "ingest")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer h.Close()
+		publisher := newStubPublisher(t)
+		if err := h.AddConnection(publisher); err != nil {
+			t.Fatal(err)
+		}
+
+		for range 10 {
+			publisher.send(t, []byte("damaged"))
+			time.Sleep(time.Second)
+			if publisher.ctx.Err() != nil {
+				synctest.Wait()
+				if _, err := h.GetPublisher(); !errors.Is(err, types.ErrPublisherNotFound) {
+					t.Fatalf("GetPublisher after the disconnect = %v, want ErrPublisherNotFound", err)
+				}
+				return
+			}
+		}
+		t.Fatal("publisher is still connected")
+	})
 }
