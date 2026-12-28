@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - the escort redirect manifest is no longer cacheable, since the media playlist shares its URL.
 - [#89](https://github.com/OverlayFox/VRC-Haven/issues/89) - the flagship no longer locks up when the publisher disconnects.
 - [#92](https://github.com/OverlayFox/VRC-Haven/issues/92) - damaged AAC audio is now dropped instead of crashing the process or pinning a CPU core.
+- audio after an AAC frame with an invalid sample rate is no longer sent with timestamps that are one frame early.
 
 ## [alpha-0.1.0] - 2026-12-26
 

@@ -25,6 +25,8 @@ func adtsFrame(size, claimedLength int) []byte {
 
 func TestSplitFrameWithTimingDropsDamagedData(t *testing.T) {
 	valid := adtsFrame(100, 100)
+	invalidRate := adtsFrame(100, 100)
+	invalidRate[2] = 0x7C // sampling index 15
 
 	tests := map[string]struct {
 		data []byte
@@ -39,6 +41,7 @@ func TestSplitFrameWithTimingDropsDamagedData(t *testing.T) {
 		"frame length of 0":                {bytes.Join([][]byte{valid, adtsFrame(50, 0)}, nil), 1},
 		"frame length below the header":    {adtsFrame(50, 6), 0},
 		"intact frame after a damaged one": {bytes.Join([][]byte{valid, adtsFrame(100, 8191), valid}, nil), 1},
+		"invalid sample rate":              {bytes.Join([][]byte{valid, invalidRate, valid}, nil), 1},
 		"empty":                            {nil, 0},
 	}
 
