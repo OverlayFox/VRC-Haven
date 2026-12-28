@@ -28,6 +28,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - [#118](https://github.com/OverlayFox/VRC-Haven/issues/118) - audio after an AAC frame with an invalid sample rate is no longer sent with timestamps that are one frame early.
 - [#99](https://github.com/OverlayFox/VRC-Haven/issues/99) - the process no longer crashes when a publisher disconnects right after connecting.
 - [#85](https://github.com/OverlayFox/VRC-Haven/issues/85) - the first HLS segments no longer miss their audio when a stream starts.
+- [#108](https://github.com/OverlayFox/VRC-Haven/issues/108) - the flagship and escort now close their servers before they exit, and also shut down cleanly on SIGTERM.
+- [#113](https://github.com/OverlayFox/VRC-Haven/issues/113) - an escort no longer connects to the flagship again while it shuts down.
+- [#123](https://github.com/OverlayFox/VRC-Haven/issues/123) - the process no longer crashes when a publisher connects while the haven is closing.
 
 ## [alpha-0.1.0] - 2026-12-26
 

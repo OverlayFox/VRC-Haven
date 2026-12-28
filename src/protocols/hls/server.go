@@ -91,7 +91,12 @@ func (s *Server) Start() {
 func (s *Server) Close() {
 	s.cancel()
 
-	_ = s.httpServer.Shutdown(context.Background())
+	ctx, cancel := context.WithTimeout(context.Background(), types.ShutdownTimeout)
+	defer cancel()
+	if err := s.httpServer.Shutdown(ctx); err != nil {
+		s.logger.Warn().Err(err).Msg("HLS clients did not finish in time, closing their connections")
+		_ = s.httpServer.Close()
+	}
 	s.wg.Wait()
 
 	s.connMtx.Lock()

@@ -287,7 +287,7 @@ func (c *connection) read() (chan packet.Packet, chan error) {
 					if !c.isEscort {
 						c.logger.Info().Err(err).Msg("SRT connection closed by peer or internally")
 					} else {
-						c.logger.Info().Err(err).Msg("SRT connection to flagship closed, reconnecting")
+						c.logger.Info().Err(err).Msg("SRT connection to flagship closed")
 						go func() {
 							_ = c.server.Dial(c.GetAddr().String(), c.config.StreamId, c.haven.GetPassphrase())
 						}()

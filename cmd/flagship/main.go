@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/signal"
 	"strings"
+	"syscall"
 
 	"github.com/rs/zerolog"
 
@@ -82,12 +83,17 @@ func main() {
 			return
 		}
 		dashboardServer.Start()
+		defer dashboardServer.Close()
 	}
 
 	sig := make(chan os.Signal, 1)
-	signal.Notify(sig, os.Interrupt)
+	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
 	<-sig
+	signal.Stop(sig) // a second signal ends the process right away
 
-	logger.Info().Msg("Received interrupt signal, shutting down...")
+	logger.Info().Msg("Received shutdown signal, shutting down...")
+	srtServer.Close()
+	hlsServer.Close()
+	haven.Close()
 	cancel()
 }

@@ -9,7 +9,7 @@ Group={{ haven_service_user }}
 WorkingDirectory={{ haven_install_dir }}
 EnvironmentFile={{ haven_config_dir }}/haven.env
 ExecStart={{ haven_install_dir }}/haven
-# The app only shuts down on SIGINT
+# The app shuts down cleanly on SIGINT and SIGTERM
 KillSignal=SIGINT
 TimeoutStopSec=15
 Restart=always

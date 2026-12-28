@@ -17,6 +17,6 @@ RUN apk add --no-cache ca-certificates
 WORKDIR /app
 COPY --from=build /out/haven /app/haven
 
-# The app only shuts down on SIGINT
+# The app shuts down cleanly on SIGINT and SIGTERM
 STOPSIGNAL SIGINT
 ENTRYPOINT ["/app/haven"]

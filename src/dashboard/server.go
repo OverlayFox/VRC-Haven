@@ -14,6 +14,8 @@ import (
 	"time"
 
 	"github.com/rs/zerolog"
+
+	"github.com/OverlayFox/VRC-Haven/src/types"
 )
 
 //go:embed static
@@ -94,7 +96,11 @@ func (s *Server) Start() {
 }
 
 func (s *Server) Close() {
-	_ = s.httpServer.Shutdown(context.Background())
+	ctx, cancel := context.WithTimeout(context.Background(), types.ShutdownTimeout)
+	defer cancel()
+	if err := s.httpServer.Shutdown(ctx); err != nil {
+		_ = s.httpServer.Close()
+	}
 	s.wg.Wait()
 
 	s.logger.Info().Msg("Dashboard server stopped")

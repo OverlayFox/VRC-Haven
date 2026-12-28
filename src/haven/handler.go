@@ -272,6 +272,9 @@ func (h *Haven) addPublisher(conn types.ConnectionSRT) error {
 	h.publisherMtx.Lock()
 	defer h.publisherMtx.Unlock()
 
+	if h.ctx.Err() != nil {
+		return types.ErrHavenClosed
+	}
 	if h.publisher != nil {
 		return types.ErrPublisherAlreadyExists
 	}
@@ -443,7 +446,10 @@ func (h *Haven) readFromPublisher(pipeline *sync.WaitGroup, publisher types.Conn
 func (h *Haven) Close() {
 	h.logger.Debug().Msg("Closing Haven")
 
+	// Cancelled under the lock, so a publisher is either rejected or already part of the WaitGroup
+	h.publisherMtx.Lock()
 	h.cancel()
+	h.publisherMtx.Unlock()
 	h.wg.Wait()
 
 	h.publisherMtx.Lock()

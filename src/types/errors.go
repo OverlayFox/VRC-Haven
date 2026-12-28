@@ -6,6 +6,7 @@ var (
 	ErrBufferNotReady = errors.New("buffer not ready")
 
 	ErrHavenNotFound = errors.New("haven not found")
+	ErrHavenClosed   = errors.New("haven is closed")
 
 	ErrPublisherAlreadyExists = errors.New("publisher already exists")
 	ErrPublisherNotFound      = errors.New("publisher not found")
