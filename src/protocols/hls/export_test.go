@@ -10,10 +10,12 @@ const (
 	PublisherReconnectGrace = publisherReconnectGrace
 	EndedPlaylistRetention  = endedPlaylistRetention
 	PlaylistMinSegments     = playlistMinSegments
+	TrackStallTimeout       = trackStallTimeout
 )
 
 var (
 	Validate             = validate
+	Interleave           = interleave
 	ErrPathNotAtRoot     = errPathNotAtRoot
 	ErrPathNotStreamFile = errPathNotStreamFile
 )
