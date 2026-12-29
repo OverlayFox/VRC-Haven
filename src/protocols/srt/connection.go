@@ -259,6 +259,17 @@ func (c *connection) read() (chan packet.Packet, chan error) {
 	c.wg.Go(func() {
 		defer close(pktCh)
 		defer close(errCh)
+		if c.connType == types.ConnectionTypePublishingEscort {
+			// Deferred, so the escort also reconnects when it closed the connection itself
+			defer func() {
+				go func() {
+					err := c.server.Dial(c.GetAddr().String(), c.config.StreamId, c.haven.GetPassphrase())
+					if err != nil && !errors.Is(err, context.Canceled) {
+						c.logger.Error().Err(err).Msg("Failed to reconnect to flagship")
+					}
+				}()
+			}()
+		}
 		waitLogger := types.NewDropLogger(c.logger)
 
 		for {
@@ -283,9 +294,6 @@ func (c *connection) read() (chan packet.Packet, chan error) {
 						c.logger.Info().Err(err).Msg("SRT connection closed by peer or internally")
 					} else {
 						c.logger.Info().Err(err).Msg("SRT connection to flagship closed")
-						go func() {
-							_ = c.server.Dial(c.GetAddr().String(), c.config.StreamId, c.haven.GetPassphrase())
-						}()
 					}
 					c.Close()
 					return

@@ -311,6 +311,7 @@ func (h *Haven) initPublisher() {
 		InputBufferCap:  50,
 		OutputBufferCap: 200,
 		AudioDriftLimit: 20 * time.Millisecond,
+		WaitForData:     h.publisher.GetType() == types.ConnectionTypePublishingEscort,
 	})
 }
 
@@ -360,23 +361,25 @@ func (h *Haven) broadcastToEscorts(packet packet.Packet) []error {
 	return errs
 }
 
-func (h *Haven) demuxerToBufferWrite(pipeline *sync.WaitGroup, buf types.Buffer, demuxerEgress <-chan types.Frame, demuxerErrCh <-chan error) {
+func (h *Haven) demuxerToBufferWrite(pipeline *sync.WaitGroup, publisher types.ConnectionSRT, buf types.Buffer, demuxerEgress <-chan types.Frame, demuxerErrCh <-chan error) {
 	pipeline.Go(func() {
+		// Nothing reaches the viewers without the demuxer, so the publisher must notice and reconnect
+		defer publisher.Close()
 		for {
 			select {
 			case <-h.ctx.Done():
 				h.logger.Debug().Msg("Haven context done, closing demuxer")
 				return
 
-			case err := <-demuxerErrCh:
-				if err != nil {
-					h.logger.Error().Err(err).Msg("Demuxer error")
-				}
-				return
-
 			case frame, ok := <-demuxerEgress:
 				if !ok {
 					h.logger.Debug().Msg("Demuxer egress channel closed, stopping write to buffer")
+					// The demuxer sends its error before it closes the egress channel
+					select {
+					case err := <-demuxerErrCh:
+						h.logger.Error().Err(err).Msg("Demuxer error, disconnecting publisher")
+					default:
+					}
 					return
 				}
 
@@ -395,7 +398,7 @@ func (h *Haven) readFromPublisher(pipeline *sync.WaitGroup, publisher types.Conn
 	// Started outside the goroutine, otherwise a publisher that disconnects right away can close the demuxer while it starts
 	demuxerPktCh := make(chan packet.Packet, demuxerInputCap)
 	frameCh, errCh := demuxer.StartDemuxer(demuxerPktCh)
-	h.demuxerToBufferWrite(pipeline, buf, frameCh, errCh)
+	h.demuxerToBufferWrite(pipeline, publisher, buf, frameCh, errCh)
 
 	pipeline.Go(func() {
 		droppedLogger := types.NewDropLogger(h.logger)

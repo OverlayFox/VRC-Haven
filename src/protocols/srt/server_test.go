@@ -9,6 +9,7 @@ import (
 	"time"
 
 	gosrt "github.com/datarhei/gosrt"
+	"github.com/datarhei/gosrt/packet"
 	"github.com/rs/zerolog"
 
 	"github.com/OverlayFox/VRC-Haven/src/protocols/srt"
@@ -21,25 +22,30 @@ const passphrase = "test-passphrase"
 type stubHaven struct {
 	types.Haven
 
-	added chan types.ConnectionSRT
+	added  chan types.ConnectionSRT
+	egress chan (<-chan packet.Packet) // optional, gets the channel every added connection is read from
 }
 
 func (stubHaven) GetPassphrase() string { return passphrase }
 
 func (h stubHaven) AddConnection(conn types.Connection) error {
 	srtConn := conn.(types.ConnectionSRT)
+	egress := srtConn.Read() // reading is what notices the disconnect and dials again
+	if h.egress != nil {
+		h.egress <- egress
+	}
 	h.added <- srtConn
-	srtConn.Read() // reading is what notices the disconnect and dials again
 	return nil
 }
 
-// An escort's process exits right after Close, so the flagship must have been told by then and not be dialed again.
-func TestCloseDisconnectsFromFlagship(t *testing.T) {
+// startFlagship returns the listener's address and the connections it accepts.
+func startFlagship(t *testing.T) (string, <-chan gosrt.Conn) {
+	t.Helper()
 	flagship, err := gosrt.Listen("srt", "127.0.0.1:0", gosrt.DefaultConfig())
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer flagship.Close()
+	t.Cleanup(flagship.Close)
 
 	accepted := make(chan gosrt.Conn, 10)
 	go func() {
@@ -57,13 +63,19 @@ func TestCloseDisconnectsFromFlagship(t *testing.T) {
 			}
 		}
 	}()
+	return flagship.Addr().String(), accepted
+}
+
+// An escort's process exits right after Close, so the flagship must have been told by then and not be dialed again.
+func TestCloseDisconnectsFromFlagship(t *testing.T) {
+	flagshipAddr, accepted := startFlagship(t)
 
 	h := stubHaven{added: make(chan types.ConnectionSRT, 1)}
 	server, err := srt.New(t.Context(), zerolog.Nop(), srt.Config{Address: "127.0.0.1"}, h, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := server.Dial(flagship.Addr().String(), "escort:ingest:127.0.0.1:8080", passphrase); err != nil {
+	if err := server.Dial(flagshipAddr, "escort:ingest:127.0.0.1:8080", passphrase); err != nil {
 		t.Fatal(err)
 	}
 
@@ -98,7 +110,7 @@ func TestCloseDisconnectsFromFlagship(t *testing.T) {
 	case <-time.After(500 * time.Millisecond):
 	}
 
-	if err := server.Dial(flagship.Addr().String(), "escort:ingest:127.0.0.1:8080", passphrase); !errors.Is(err, context.Canceled) {
+	if err := server.Dial(flagshipAddr, "escort:ingest:127.0.0.1:8080", passphrase); !errors.Is(err, context.Canceled) {
 		t.Fatalf("Dial after Close = %v, want context.Canceled", err)
 	}
 }
@@ -133,5 +145,50 @@ func TestCloseStopsRunningDial(t *testing.T) {
 		}
 	case <-time.After(time.Second):
 		t.Fatal("Dial still runs after Close")
+	}
+}
+
+func TestEscortRedialsAfterClosingTheConnectionItself(t *testing.T) {
+	flagshipAddr, accepted := startFlagship(t)
+
+	h := stubHaven{added: make(chan types.ConnectionSRT, 1), egress: make(chan (<-chan packet.Packet), 3)}
+	server, err := srt.New(t.Context(), zerolog.Nop(), srt.Config{Address: "127.0.0.1"}, h, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer server.Close()
+	if err := server.Dial(flagshipAddr, "escort:ingest:127.0.0.1:8080", passphrase); err != nil {
+		t.Fatal(err)
+	}
+	<-accepted
+	conn := <-accepted
+	escortConn := <-h.added
+
+	// Nobody consumes the packets, so the reader blocks on its full channel instead of in a read that Close would fail
+	for range 300 {
+		if _, err := conn.Write(make([]byte, 1316)); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(time.Millisecond)
+	}
+	egress := <-h.egress
+	for deadline := time.Now().Add(10 * time.Second); len(egress) < cap(egress); time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatalf("reader only got %d packets", len(egress))
+		}
+	}
+	time.Sleep(100 * time.Millisecond) // let the reader pick up the packet it blocks on
+	escortConn.Close()
+
+	select {
+	case <-h.added:
+	case <-time.After(10 * time.Second):
+		t.Fatal("escort did not reconnect to the flagship")
+	}
+	// Longer than the RTT probe of 1s that every dial waits for
+	select {
+	case <-h.added:
+		t.Fatal("escort reconnected twice")
+	case <-time.After(2 * time.Second):
 	}
 }

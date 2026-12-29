@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/asticode/go-astits"
@@ -20,17 +21,30 @@ import (
 const (
 	maxTsClock    int64 = 1 << 33
 	MpegTsPktSize       = 188
+
+	// maxUnusableSeconds is how many seconds in a row may miss usable video or audio before the demuxer gives up.
+	maxUnusableSeconds = 5
+)
+
+// Playback always needs both tracks, so missing one of them is as bad as missing both.
+var (
+	ErrNoUsableVideo = fmt.Errorf("no usable H.264 video for %d seconds", maxUnusableSeconds)
+	ErrNoUsableAudio = fmt.Errorf("no usable AAC audio for %d seconds", maxUnusableSeconds)
 )
 
 type Settings struct {
 	InputBufferCap  int
 	OutputBufferCap int
 	AudioDriftLimit time.Duration
+	// WaitForData allows any amount of time until the first data, for an escort whose flagship has no publisher yet
+	WaitForData bool
 }
 
 type MpegTsDemuxer struct {
-	logger   zerolog.Logger
-	settings Settings
+	logger zerolog.Logger
+	// sampledLogger is for damaged data, which can repeat on every packet
+	sampledLogger zerolog.Logger
+	settings      Settings
 
 	astDemux  *astits.Demuxer
 	aacFrames *AACFrameSplitter
@@ -41,6 +55,10 @@ type MpegTsDemuxer struct {
 	ptsSet  bool
 	dtsSet  bool
 
+	// set on every usable frame, cleared once a second
+	gotVideo atomic.Bool
+	gotAudio atomic.Bool
+
 	ctx    context.Context
 	cancel context.CancelFunc
 	wg     sync.WaitGroup
@@ -49,8 +67,9 @@ type MpegTsDemuxer struct {
 func NewMpegTsDemuxer(upstreamCtx context.Context, logger zerolog.Logger, settings Settings) *MpegTsDemuxer {
 	ctx, cancel := context.WithCancel(upstreamCtx)
 	demux := &MpegTsDemuxer{
-		logger:   logger,
-		settings: settings,
+		logger:        logger,
+		sampledLogger: types.NewSampledLogger(logger),
+		settings:      settings,
 
 		buffer:    NewSyncBuffer(settings.InputBufferCap),
 		aacFrames: NewAACFrameSplitter(logger, settings.AudioDriftLimit),
@@ -58,7 +77,8 @@ func NewMpegTsDemuxer(upstreamCtx context.Context, logger zerolog.Logger, settin
 		ctx:    ctx,
 		cancel: cancel,
 	}
-	demux.astDemux = astits.NewDemuxer(ctx, demux)
+	// Without a fixed size astits detects it from the first read, and fails on every later packet if that goes wrong
+	demux.astDemux = astits.NewDemuxer(ctx, demux, astits.DemuxerOptPacketSize(MpegTsPktSize))
 	return demux
 }
 
@@ -71,10 +91,7 @@ func (d *MpegTsDemuxer) Read(b []byte) (int, error) {
 	return n, err
 }
 
-func (d *MpegTsDemuxer) write(pkt packet.Packet) error {
-	defer pkt.Decommission()
-
-	raw := pkt.Data()
+func checkTSPackets(raw []byte) error {
 	if len(raw)%MpegTsPktSize != 0 {
 		return fmt.Errorf("bad TS packet size: %d", len(raw))
 	}
@@ -82,6 +99,18 @@ func (d *MpegTsDemuxer) write(pkt packet.Packet) error {
 		if raw[i] != 0x47 {
 			return fmt.Errorf("ts sync byte error at %d: got 0x%02X", i, raw[i])
 		}
+	}
+	return nil
+}
+
+// write drops damaged packets and only returns an error once the buffer is closed.
+func (d *MpegTsDemuxer) write(pkt packet.Packet) error {
+	defer pkt.Decommission()
+
+	raw := pkt.Data()
+	if err := checkTSPackets(raw); err != nil {
+		d.sampledLogger.Warn().Err(err).Msg("Dropped damaged SRT packet")
+		return nil
 	}
 	if err := d.buffer.write(raw); err != nil {
 		return fmt.Errorf("buffer write failed: %w", err)
@@ -96,20 +125,31 @@ func (d *MpegTsDemuxer) StartDemuxer(pktChan chan packet.Packet) (chan types.Fra
 	buf := d.buffer
 	d.wg.Go(func() {
 		defer buf.Close()
+		ticker := time.NewTicker(time.Second)
+		defer ticker.Stop()
+		counting := !d.settings.WaitForData
+		noVideoSeconds, noAudioSeconds := 0, 0
 		for {
 			select {
 			case <-d.ctx.Done():
 				return
+			case <-ticker.C:
+				if !counting {
+					continue
+				}
+				noVideoSeconds++
+				noAudioSeconds++
+				if err := d.checkTracks(&noVideoSeconds, &noAudioSeconds); err != nil {
+					errChan <- err
+					return
+				}
 			case pkt, ok := <-pktChan:
 				if !ok {
 					return
 				}
+				counting = true
 				if err := d.write(pkt); err != nil {
-					select {
-					case errChan <- fmt.Errorf("packet write error: %w", err):
-					default:
-					}
-					return
+					return // the buffer is only closed while the demuxer shuts down
 				}
 			}
 		}
@@ -123,11 +163,16 @@ func (d *MpegTsDemuxer) StartDemuxer(pktChan chan packet.Packet) (chan types.Fra
 			case <-d.ctx.Done():
 				return
 			default:
-				if err := d.handleNext(frameChan, pidTypes); err != nil {
+				err := d.handleNext(frameChan, pidTypes)
+				if err == nil {
+					continue
+				}
+				if errors.Is(err, astits.ErrNoMorePackets) || d.ctx.Err() != nil {
 					buf.setError(err)
-					d.logger.Error().Err(err).Msg("Demuxer error")
+					d.logger.Debug().Err(err).Msg("Demuxer stopped")
 					return
 				}
+				d.sampledLogger.Warn().Err(err).Msg("Skipped damaged MPEG-TS data")
 			}
 		}
 	})
@@ -151,6 +196,10 @@ func (d *MpegTsDemuxer) updatePidTypes(data *astits.DemuxerData, pidTypes map[ui
 	for _, es := range data.PMT.ElementaryStreams {
 		if _, ok := pidTypes[es.ElementaryPID]; !ok {
 			pidTypes[es.ElementaryPID] = es.StreamType
+			if mapStreamType(es.StreamType) == codec.CODECID_UNRECOGNIZED {
+				d.logger.Warn().Uint16("pid", es.ElementaryPID).Stringer("stream_type", es.StreamType).
+					Msg("Ignoring track with unsupported codec, only H.264 and AAC are supported")
+			}
 		}
 	}
 }
@@ -159,41 +208,66 @@ func (d *MpegTsDemuxer) processPES(data *astits.DemuxerData, frameChan chan type
 	if data.PES == nil || len(data.PES.Data) == 0 {
 		return nil
 	}
+	// After a lost packet astits can start in the middle of a PES and take an H.264 start code for a PES header
+	if !data.FirstPacket.Header.PayloadUnitStartIndicator {
+		return nil
+	}
 	frames, err := d.buildFrames(data, pidTypes)
 	if err != nil {
 		return fmt.Errorf("frame creation error: %w", err)
 	}
-	if frames == nil {
-		return nil
-	}
-	for i, fr := range frames {
+	for _, fr := range frames {
+		d.markUsable(fr.Header())
 		select {
 		case frameChan <- fr:
 		case <-d.ctx.Done():
 			fr.Decommission()
-		default:
-			for _, remaining := range frames[i+1:] {
-				remaining.Decommission()
-			}
-			fr.Decommission()
-			return fmt.Errorf("frame channel send error: %w", d.ctx.Err())
 		}
 	}
 	return nil
 }
 
-func (d *MpegTsDemuxer) buildFrames(data *astits.DemuxerData, pidTypes map[uint16]astits.StreamType) ([]types.Frame, error) {
-	pts, dts, err := d.getTimestamps(data.PES)
-	if err != nil {
-		return nil, fmt.Errorf("timestamp extraction error: %w", err)
+// checkTracks resets the counter of every track that had a usable frame since the last call.
+func (d *MpegTsDemuxer) checkTracks(noVideoSeconds, noAudioSeconds *int) error {
+	if d.gotVideo.Swap(false) {
+		*noVideoSeconds = 0
 	}
+	if d.gotAudio.Swap(false) {
+		*noAudioSeconds = 0
+	}
+	if *noVideoSeconds >= maxUnusableSeconds {
+		return ErrNoUsableVideo
+	}
+	if *noAudioSeconds >= maxUnusableSeconds {
+		return ErrNoUsableAudio
+	}
+	return nil
+}
+
+func (d *MpegTsDemuxer) markUsable(header *types.FrameHeader) {
+	// Damaged timestamps can leave the clock negative for good, and HLS rejects such frames
+	if header.Pts < 0 || header.Dts < 0 {
+		return
+	}
+	if header.Cid == codec.CODECID_VIDEO_H264 {
+		d.gotVideo.Store(true)
+	} else {
+		d.gotAudio.Store(true)
+	}
+}
+
+func (d *MpegTsDemuxer) buildFrames(data *astits.DemuxerData, pidTypes map[uint16]astits.StreamType) ([]types.Frame, error) {
 	streamType, ok := pidTypes[data.PID]
 	if !ok {
 		return nil, nil
 	}
 	codecID := mapStreamType(streamType)
 	if codecID == codec.CODECID_UNRECOGNIZED {
-		return nil, fmt.Errorf("unknown stream type: %s", streamType)
+		return nil, nil
+	}
+	pts, dts, err := d.getTimestamps(data.PES)
+	if err != nil {
+		return nil, fmt.Errorf("timestamp extraction error: %w", err)
 	}
 	payload := make([]byte, len(data.PES.Data))
 	copy(payload, data.PES.Data)
