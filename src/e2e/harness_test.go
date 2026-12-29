@@ -173,11 +173,11 @@ func waitForTCP(t *testing.T, addr string) {
 	t.Fatalf("HLS server did not listen on %s", addr)
 }
 
-// clipPath returns the committed test clip, see testdata/e2e/README.md.
+// clipPath returns the committed test clip.
 func clipPath(t *testing.T) string {
 	t.Helper()
 
-	path, err := filepath.Abs(filepath.Join("..", "..", "testdata", "e2e", "clip.ts"))
+	path, err := filepath.Abs(filepath.Join("..", "..", "tests", "testdata", "clip.ts"))
 	if err != nil {
 		t.Fatalf("resolve clip path: %v", err)
 	}

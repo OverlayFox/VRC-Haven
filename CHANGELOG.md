@@ -20,6 +20,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - moved the README's e2e badge into the AV-Pro row and marked AV-Pro as not yet tested.
 - [#109](https://github.com/OverlayFox/VRC-Haven/issues/109) - removed unused code and merged duplicate code and constants.
 - the README roadmap now links to the tickets.
+- [#138](https://github.com/OverlayFox/VRC-Haven/issues/138) - moved the Ansible guide to `docs/ansible.md` and shortened the README's Linode section to a link.
+- [#138](https://github.com/OverlayFox/VRC-Haven/issues/138) - moved `test/mfplayer` and `testdata/e2e/clip.ts` into one `tests` folder.
 
 ### Fixed
 

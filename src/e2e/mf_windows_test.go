@@ -13,16 +13,16 @@ import (
 const (
 	// mfRequiredPlayback is how much playback progress counts as playing, several segments past startup.
 	mfRequiredPlayback = "10"
-	// mfPlayerTimeout leaves the player time to start inside the 60s test clip, see testdata/e2e/README.md.
+	// mfPlayerTimeout leaves the player time to start inside the 60s test clip.
 	mfPlayerTimeout = "40"
 )
 
 // TestMediaFoundationPlayback plays the live stream through Windows Media Foundation, the stack VRChat's AVPro player uses on PC.
-// MFPLAYER points at the built test/mfplayer executable.
+// MFPLAYER points at the built tests/mfplayer executable.
 func TestMediaFoundationPlayback(t *testing.T) {
 	player := os.Getenv("MFPLAYER")
 	if player == "" {
-		t.Skip("MFPLAYER is not set, build test/mfplayer and point MFPLAYER at its executable")
+		t.Skip("MFPLAYER is not set, build tests/mfplayer and point MFPLAYER at its executable")
 	}
 
 	s := startServer(t)

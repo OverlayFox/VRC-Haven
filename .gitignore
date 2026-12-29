@@ -34,9 +34,9 @@ go.work.sum
 logs/
 geoDatabases/
 .pprof/
-# .NET build output of test/mfplayer
-test/mfplayer/bin/
-test/mfplayer/obj/
+# .NET build output of tests/mfplayer
+tests/mfplayer/bin/
+tests/mfplayer/obj/
 
 # Claude Code personal settings
 .claude/settings.local.json
