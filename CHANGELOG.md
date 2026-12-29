@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - added `HLS_MAX_UPLOAD_MBPS`, an escort's upload limit for its viewers.
 - added checks to the Media Foundation test player that the stream is live and never gets a finite duration, which VRChat players such as VideoTXL and USharpVideo rely on to not seek in it.
 - [#148](https://github.com/OverlayFox/VRC-Haven/issues/148) - added `HLS_REDIRECTION_TESTING`, a development mode where the flagship redirects every player to an escort and fails the stream while none is connected. It also accepts escorts without a known location.
+- added bug report and feature request templates for GitHub issues.
 
 ### Changed
 

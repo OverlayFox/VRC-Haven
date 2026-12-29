@@ -122,7 +122,7 @@ Contributors must:
 - Verify that submitted code behaves as intended.
 - Ensure that contributions comply with the project's licensing and contribution requirements.
 - Remain accountable for the correctness, quality, and originality of their contributions. "The AI wrote it" is not an excuse.
-- Keep AI signatures out of commits and pull requests. Commits carry only the name of the person who made them.
+- Keep AI signatures out of commits and pull requests. Commits carry only the name of the person who made them. This is done to make it easier to find the responsible person for the committed code and make it harder to blame AI for it.
 
 Maintainers may request clarification about AI involvement where necessary.
 
@@ -133,11 +133,3 @@ Responsibility for the project is shared between its maintainers and contributor
 AI tools are not considered project contributors, maintainers, or decision-makers.
 
 Humans remain responsible for reviewing, approving, maintaining, and supporting the codebase.
-
-### Transparency and Updates
-
-This disclosure is intended to provide transparency about the role of AI in the development of VRC-Haven.
-
-As the project evolves, its AI usage and development practices may change. This document will be updated when those changes materially affect how AI is used in the project.
-
-Last updated: December 2026.

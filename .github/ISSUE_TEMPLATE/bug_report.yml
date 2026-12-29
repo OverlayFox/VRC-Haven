@@ -1,0 +1,72 @@
+name: Bug report
+description: Something in VRC-Haven doesn't work as it should
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please check first whether an [issue](https://github.com/OverlayFox/VRC-Haven/issues?q=is%3Aissue) for this bug already exists.
+
+        **Issues are public.** Remove IP addresses, passphrases and stream IDs from everything you post.
+
+  - type: textarea
+    id: what-happens
+    attributes:
+      label: What happens
+      description: What you or your viewers see.
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected
+      description: What should happen instead.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Start a flagship
+        2. Stream to it from OBS
+        3. ...
+    validations:
+      required: true
+
+  - type: dropdown
+    id: role
+    attributes:
+      label: Where does it happen
+      options:
+        - Flagship
+        - Escort
+        - Both
+        - Not sure
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The release or commit you run.
+      placeholder: alpha-0.1.0
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: Server OS and video player
+      description: Leave out the player if the bug has nothing to do with playback.
+      placeholder: Debian 13 with Docker, AVPro in VRChat on Windows
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Logs with `LOG_LEVEL=debug` help the most. Remove IP addresses, passphrases and stream IDs first.
+      render: text

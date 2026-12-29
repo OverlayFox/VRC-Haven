@@ -114,16 +114,14 @@ Want to report a bug or submit a change? See the [contributing guide](CONTRIBUTI
 
 ## AI Disclosure
 
-**VRC-Haven is AI-assisted, not vibe coded.**
-
+VRC-Haven is AI-assisted, not vibe coded. <br>
 Vibe coding means letting an AI write the software and shipping the result without understanding it. That is not how this project works:
 
 - **People make the decisions.** Humans choose the architecture, the tech stack and the dependencies.
 - **AI is a tool.** Claude (Anthropic) helps to improve and refactor existing code, debug, write tests and write documentation.
 - **People review and answer for the code.** AI-assisted changes have to be reviewed and understood by a human before they are accepted, and whoever submits a change is responsible for it.
 
-VRC-Haven does not use AI at runtime.
-
+VRC-Haven does not use AI at runtime. <br>
 You can read the full policy in the [contributing guide](CONTRIBUTING.md#ai-disclosure).
 
 ## License
