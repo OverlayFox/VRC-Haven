@@ -2,6 +2,7 @@ package multiplexer_test
 
 import (
 	"bytes"
+	"slices"
 	"testing"
 	"time"
 
@@ -89,6 +90,69 @@ func TestSplitFrameWithTimingResyncsAfterDamage(t *testing.T) {
 			}
 			if got := frames[0].Header().Pts; got != want {
 				t.Errorf("got PTS %s, want %s", got, want)
+			}
+		})
+	}
+}
+
+func adtsFrameWithRate(rateIndex byte) []byte {
+	frame := adtsFrame(100, 100)
+	frame[2] = 0x40 | rateIndex<<2
+	return frame
+}
+
+func TestSplitFrameWithTimingSampleRateChange(t *testing.T) {
+	const frame48k = 1024 * time.Second / 48000
+	const frame44k1 = 1024 * time.Second / 44100
+
+	valid := adtsFrameWithRate(3)
+	damaged := adtsFrameWithRate(11) // 8kHz
+	changed := adtsFrameWithRate(4)  // 44.1kHz
+
+	// PES n starts at n*100ms, which is within the drift limit, so only damage can cause a resync
+	at := func(pes int) time.Duration { return time.Duration(pes) * 100 * time.Millisecond }
+
+	tests := map[string]struct {
+		pes  [][]byte
+		want [][]time.Duration
+	}{
+		"damaged first frame of a PES": {
+			[][]byte{valid, bytes.Join([][]byte{damaged, valid, valid}, nil), bytes.Join([][]byte{valid, valid}, nil)},
+			[][]time.Duration{{0}, nil, {at(2), at(2) + frame48k}},
+		},
+		"damaged frame inside a PES": {
+			[][]byte{bytes.Join([][]byte{valid, damaged, valid}, nil), bytes.Join([][]byte{valid, valid}, nil)},
+			[][]time.Duration{{0}, {at(1), at(1) + frame48k}},
+		},
+		"same damage with a valid frame in between": {
+			[][]byte{valid, damaged, valid, damaged, valid},
+			[][]time.Duration{{0}, nil, {at(2)}, nil, {at(4)}},
+		},
+		"two different damaged rates in a row": {
+			[][]byte{valid, damaged, changed, valid},
+			[][]time.Duration{{0}, nil, nil, {at(3)}},
+		},
+		"damaged first frame of the stream": {
+			[][]byte{bytes.Join([][]byte{damaged, valid}, nil), bytes.Join([][]byte{valid, valid}, nil)},
+			[][]time.Duration{{0}, {at(1), at(1) + frame48k}},
+		},
+		"genuine change": {
+			[][]byte{valid, bytes.Join([][]byte{changed, changed}, nil), bytes.Join([][]byte{changed, changed}, nil)},
+			[][]time.Duration{{0}, nil, {at(2), at(2) + frame44k1}},
+		},
+	}
+
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			s := multiplexer.NewAACFrameSplitter(zerolog.Nop(), time.Second)
+			for i, data := range tt.pes {
+				var got []time.Duration
+				for _, frame := range s.SplitFrameWithTiming(data, at(i), at(i)) {
+					got = append(got, frame.Header().Pts)
+				}
+				if !slices.Equal(got, tt.want[i]) {
+					t.Errorf("PES %d has timestamps %v, want %v", i, got, tt.want[i])
+				}
 			}
 		})
 	}
