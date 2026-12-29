@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"net"
-	"net/netip"
 	"sync"
 	"time"
 
@@ -62,16 +61,11 @@ func NewHaven(upstreamCtx context.Context, logger zerolog.Logger, config Config,
 		cancel: cancel,
 	}
 	if locator != nil {
-		addr, err := netip.ParseAddr(config.PublicAddress)
+		location, err := locatePublicAddress(ctx, locator, config.PublicAddress)
 		if err != nil {
-			h.logger.Warn().Err(err).Msg("failed to parse public IP address, redirection might not work correctly")
+			h.logger.Warn().Err(err).Msg("failed to get the haven's location, viewers will not be redirected to escorts")
 		}
-		location, err := h.locator.GetLocation(&net.IPAddr{IP: addr.AsSlice()})
-		if err != nil {
-			h.logger.Warn().Err(err).Msg("failed to get havens location, redirection might not work correctly")
-		} else {
-			h.location = location
-		}
+		h.location = location
 	}
 
 	return h, nil

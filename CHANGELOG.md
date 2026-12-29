@@ -42,6 +42,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - [#91](https://github.com/OverlayFox/VRC-Haven/issues/91) - a lost packet can no longer produce a video frame with a timestamp that is hours off.
 - [#90](https://github.com/OverlayFox/VRC-Haven/issues/90) - viewer requests no longer fail when the flagship's location is unknown, the flagship now serves them itself.
 - [#90](https://github.com/OverlayFox/VRC-Haven/issues/90) - viewers are no longer redirected to an escort whose location is unknown.
+- [#90](https://github.com/OverlayFox/VRC-Haven/issues/90) - the flagship now finds its location when `HAVEN_PUBLIC_ADDRESS` is a hostname.
 
 ## [alpha-0.1.0] - 2026-12-26
 

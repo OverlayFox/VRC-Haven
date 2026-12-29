@@ -199,6 +199,7 @@ func (loopbackLocator) GetLocation(addr net.Addr) (types.Location, error) {
 func TestGetClosestEscort(t *testing.T) {
 	const (
 		located   = "127.0.0.1"
+		hostname  = "localhost"
 		unlocated = "203.0.113.1"
 	)
 	munich := types.Location{Latitude: 48.1, Longitude: 11.6}
@@ -215,6 +216,7 @@ func TestGetClosestEscort(t *testing.T) {
 	}{
 		{name: "closest escort", publicAddress: located, escorts: []types.Location{newYork, munich}, viewer: munich, want: 1},
 		{name: "flagship is closest", publicAddress: located, escorts: []types.Location{newYork}, viewer: munich, want: -1},
+		{name: "flagship behind a hostname", publicAddress: hostname, escorts: []types.Location{newYork, munich}, viewer: munich, want: 1},
 		{name: "unlocated flagship without escorts", publicAddress: unlocated, viewer: munich, want: -1},
 		{name: "unlocated flagship with escorts", publicAddress: unlocated, escorts: []types.Location{newYork, munich}, viewer: munich, want: -1},
 		{name: "unlocated escort", publicAddress: located, escorts: []types.Location{unknown}, viewer: lagos, want: -1},
