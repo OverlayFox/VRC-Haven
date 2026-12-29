@@ -7,7 +7,7 @@ input=$(cat)
 # Same pattern as the check-ai-signature job in .github/workflows/go.yml.
 pattern='co-authored-by:.{0,60}(claude|anthropic|copilot|openai|chatgpt|gemini|cursor)|generated (with|by) .{0,30}(claude|copilot|chatgpt|gemini|cursor)'
 if printf '%s' "$input" | grep -qiE "$pattern"; then
-	echo "Remove the AI attribution. Commits and PRs here carry only the human author, who owns the change (see AI_DISCLOSURE.md)." >&2
+	echo "Remove the AI attribution. Commits and PRs here carry only the human author, who owns the change (see docs/ai_disclosure.md)." >&2
 	exit 2
 fi
 
