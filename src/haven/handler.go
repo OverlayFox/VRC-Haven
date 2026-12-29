@@ -96,6 +96,11 @@ func (h *Haven) GetPublisher() (types.ConnectionSRT, error) {
 }
 
 func (h *Haven) GetClosestEscort(location types.Location) types.ConnectionSRT {
+	// Without its own location the flagship can't tell whether an escort is closer, so it serves the viewer itself
+	if !h.location.IsSet() {
+		return nil
+	}
+
 	h.publisherMtx.RLock()
 	defer h.publisherMtx.RUnlock()
 	if h.publisher == nil {
@@ -105,19 +110,15 @@ func (h *Haven) GetClosestEscort(location types.Location) types.ConnectionSRT {
 	h.escortMtx.RLock()
 	defer h.escortMtx.RUnlock()
 
-	var firstLocation types.Location
-	if h.location.IsSet() {
-		firstLocation = h.location
-	} else {
-		firstLocation = h.escorts[0].GetLocation()
-	}
-
 	var closestEscort types.ConnectionSRT
 	clientGeoPoint := location.GetGeoPoint()
-	closestDistance := firstLocation.GetDistanceBetween(clientGeoPoint)
+	closestDistance := h.location.GetDistanceBetween(clientGeoPoint)
 
 	for _, escort := range h.escorts {
 		escortLocation := escort.GetLocation()
+		if !escortLocation.IsSet() {
+			continue
+		}
 		distance := escortLocation.GetDistanceBetween(clientGeoPoint)
 		if distance < closestDistance {
 			closestDistance = distance
