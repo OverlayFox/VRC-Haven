@@ -5,6 +5,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -145,6 +146,49 @@ func TestFlagshipDoesNotRedirectSegment(t *testing.T) {
 	}
 	if rec.Code != http.StatusNotFound {
 		t.Errorf("status %d, want 404 from the flagship's own stream", rec.Code)
+	}
+}
+
+type lateEscortHaven struct {
+	stubHaven
+
+	connected bool
+}
+
+func (h *lateEscortHaven) GetClosestEscort(types.Location) types.ConnectionSRT {
+	if !h.connected {
+		return nil
+	}
+	return stubEscort{}
+}
+
+func TestFlagshipDoesNotRedirectWatchingViewer(t *testing.T) {
+	haven := &lateEscortHaven{fed: new(bool)}
+	s := newFlagship(t, haven)
+	for range hls.PlaylistMinSegments {
+		s.Stream().AddSegment(2 * time.Second)
+	}
+
+	request := func(remoteAddr string) string {
+		req := httptest.NewRequest(http.MethodGet, "/vrchaven.m3u8", nil)
+		req.RemoteAddr = remoteAddr
+		rec := httptest.NewRecorder()
+		s.ServeHTTP(rec, req)
+		return rec.Body.String()
+	}
+
+	if got := request("192.0.2.1:1000"); !strings.Contains(got, "#EXTINF") {
+		t.Fatalf("first request got no media playlist:\n%s", got)
+	}
+
+	haven.connected = true
+	// A short pause must not make the flagship forget the viewer
+	s.Stream().Tick(time.Now().Add(10 * time.Second))
+	if got := request("192.0.2.1:2000"); !strings.Contains(got, "#EXTINF") || strings.Contains(got, "#EXT-X-STREAM-INF") {
+		t.Errorf("watching viewer was redirected:\n%s", got)
+	}
+	if got := request("192.0.2.2:1000"); !strings.Contains(got, "#EXT-X-STREAM-INF") {
+		t.Errorf("new viewer was not redirected:\n%s", got)
 	}
 }
 

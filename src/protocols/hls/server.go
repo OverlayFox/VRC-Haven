@@ -297,6 +297,10 @@ func (s *Server) tryRedirectToEscort(w http.ResponseWriter, r *http.Request) boo
 	if r.URL.Path != "/"+playlistFilename {
 		return false
 	}
+	// A media playlist must not turn into a master playlist while a player follows it
+	if s.stream.viewers.isWatching(r) {
+		return false
+	}
 
 	addr, err := net.ResolveTCPAddr("tcp", r.RemoteAddr)
 	if err != nil {

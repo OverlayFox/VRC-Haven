@@ -39,7 +39,7 @@ func clientIP(r *http.Request) string {
 // viewerID is a short stable ID for one player, telling apart players behind the same IP.
 func viewerID(ip, userAgent string) string {
 	h := fnv.New32a()
-	_, _ = h.Write([]byte(ip + " " + userAgent))
+	_, _ = h.Write([]byte(viewerKey(ip, userAgent)))
 	return fmt.Sprintf("%08x", h.Sum32())
 }
 
@@ -106,12 +106,24 @@ func newViewerTracker(logger zerolog.Logger) *viewerTracker {
 	}
 }
 
+func viewerKey(ip, userAgent string) string {
+	return ip + " " + userAgent
+}
+
+func (t *viewerTracker) isWatching(r *http.Request) bool {
+	t.mtx.Lock()
+	defer t.mtx.Unlock()
+
+	_, ok := t.viewers[viewerKey(clientIP(r), r.UserAgent())]
+	return ok
+}
+
 // get returns the viewer behind r, the caller must hold mtx.
 func (t *viewerTracker) get(r *http.Request, now time.Time) *viewer {
 	ip := clientIP(r)
 	userAgent := r.UserAgent()
 
-	key := ip + " " + userAgent
+	key := viewerKey(ip, userAgent)
 	v, ok := t.viewers[key]
 	if !ok {
 		v = &viewer{id: viewerID(ip, userAgent), ip: ip, userAgent: userAgent, firstSeen: now}
