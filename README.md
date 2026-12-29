@@ -225,14 +225,7 @@ Open `http://127.0.0.1:8090` on that machine, or get the same data as JSON at `/
 
 ## Deploying Escorts to Linode
 
-[`scripts/ansible`](scripts/ansible) creates escorts on Linode for a flagship you already run. You get one escort per region, each on a 2GB shared CPU instance, and every escort connects to your flagship. You need Python 3, Go and `make`.
-
-1. Run `make ansible-setup`.
-2. Fill in `scripts/ansible/haven.yml`: a Linode API token with **Linodes: Read/Write** and **Events: Read Only**, the regions, and your flagship's address, passphrase and stream ID.
-3. Run `make ansible-deploy`.
-
-To remove every escort, run `make ansible-destroy`.
-For more options, see [`scripts/ansible/README.md`](scripts/ansible/README.md).
+Ansible playbooks can create one escort per Linode region for a flagship you already run. See the [Linode deployment guide](docs/ansible.md).
 
 ## Debugging
 
