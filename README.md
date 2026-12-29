@@ -12,79 +12,49 @@
   <a href="LICENSE"><img src="https://img.shields.io/github/license/OverlayFox/VRC-Haven" alt="License"></a>
 </p>
 
+<p align="center">
+  <img src="images/VRC-Haven-WorldMap-Example.png" alt="Map showing a Frankfurt flagship server sending the stream over SRT to escorts in Vancouver, New York, Frankfurt, Cape Town and Sydney" width="1200">
+</p>
+
 ## What is VRC-Haven?
 
-VRC-Haven is a self-hosted, multi-server streaming network for VRChat.
-
-You run servers in the regions you choose, and VRC-Haven spreads viewers across them, so each viewer watches from a server close to them.
-
+VRC-Haven is a self-hosted, multi-server streaming network for VRChat. <br>
+You run servers in the regions you choose, and VRC-Haven spreads viewers across them, so each viewer watches from a server close to them. <br>
 It fills the same role as [VRCDN](https://vrcdn.live/), but runs entirely on infrastructure you own.
+
+Everyone uses the **same link** in [VRChat](https://hello.vrchat.com/). <br>
+VRC-Haven works out where each viewer is and sends them to the right server, so nobody has to pick one.
+
+> _The escorts and flagship are run on servers you own, this project does not provide the infrastructure just the software._ <br>
+> ⚠️ **Early Development Notice**: This project is in the alpha stage. Expect bugs and missing features.
 
 > [!NOTE]
 > **VRC-Haven is not affiliated with [VRCDN](https://vrcdn.live/) nor with [VRChat](https://hello.vrchat.com/).<br>
 > It's an independent project.**
 
-Everyone uses the **same link** in [VRChat](https://hello.vrchat.com/). <br>
-VRC-Haven works out where each viewer is and sends them to the right server, so nobody has to pick one.
-
-<p align="center">
-  <img src="images/VRC-Haven-WorldMap-Example.png" alt="Map showing a Frankfurt flagship server sending the stream over SRT to escorts in Vancouver, New York, Frankfurt, Cape Town and Sydney" width="1200">
-</p>
-
-_\*The escorts and flagship are run on servers you own, this project does not provide the infrastructure just the software._
-
 ## Is it right for me?
 
-**A good fit if:**
+| Do you want to...                                               | Good fit?  |
+| --------------------------------------------------------------- | :--------: |
+| Stream to VRChat viewers in different countries?                |   ✅ Yes   |
+| Run the servers yourself?                                       |   ✅ Yes   |
+| Use open-source software with no ads, tracking or enforcements? |   ✅ Yes   |
+| Have something that works out of the box?                       | 🚫 Not yet |
 
-- you run streams or events in VRChat with viewers in different countries
-- you want to run the servers yourself
-- want an OpenSource, not tracked and no ads option that you 100% own
-
-**Probably not yet if:**
-
-- you want something that works out of the box (yet)
-
-> ⚠️ **Early Development Notice**: This project is in the alpha stage. Expect bugs and missing features.
-
-## Table of Contents
-
-- [What is VRC-Haven?](#what-is-vrc-haven)
-- [Is it right for me?](#is-it-right-for-me)
-- [Table of Contents](#table-of-contents)
-- [Features](#features)
-- [Supported Players:](#supported-players)
-  - [Video Playback Engines:](#video-playback-engines)
-  - [Video Players:](#video-players)
-- [Getting Started](#getting-started)
-  - [What you need](#what-you-need)
-  - [1. Get a free MaxMind license key](#1-get-a-free-maxmind-license-key)
-  - [2. Download VRC-Haven and add your settings](#2-download-vrc-haven-and-add-your-settings)
-  - [3. Open the ports](#3-open-the-ports)
-  - [4. Start the flagship](#4-start-the-flagship)
-  - [5. Stream from OBS](#5-stream-from-obs)
-  - [6. Share the link](#6-share-the-link)
-  - [7. Add escorts (optional)](#7-add-escorts-optional)
-  - [Updating](#updating)
-- [Dashboard](#dashboard)
-- [Deploying Escorts to Linode](#deploying-escorts-to-linode)
-- [Debugging](#debugging)
-- [Roadmap](#roadmap)
-- [AI Disclosure](#ai-disclosure)
-- [License](#license)
-- [Acknowledgments](#acknowledgments)
-  - [GeoLite data](#geolite-data)
-  - [Trademarks and affiliation](#trademarks-and-affiliation)
-  - [Data protection](#data-protection)
+**Sounds like a fit?** <br>
+Follow the [Getting Started guide](docs/getting-started.md) to set up your own servers. <br>
+_We are currently still working on a standalone windows build._
 
 ## Features
 
-- **Same link for everyone**: Viewers are sent to the nearest escort, or stay on the flagship if it is closer
-- **Your quality stays untouched**: The video is passed along as you sent it and is never re-encoded
-- **Survives short drop-outs**: If your stream disconnects, players wait 30 seconds for you to come back
-- **Web dashboard**: Shows the publisher, escorts, redirects and viewers, with a JSON API
-- **Lightweight**: One small program per server role which uses very little RAM and CPU
-- **Self-hosted**: You keep full control over your streaming servers
+| Feature                          | What it means for you                                                       |
+| -------------------------------- | --------------------------------------------------------------------------- |
+| **Same link for everyone**       | Viewers are sent to the closest server automatically                        |
+| **Your quality stays untouched** | Your video is passed along exactly as you sent it and never re-encoded      |
+| **Survives short drop-outs**     | If your stream disconnects, players wait 30 seconds for you to come back    |
+| **Web dashboard**                | See your stream, servers and viewers in one place, or read the data as JSON |
+| **Lightweight**                  | One small program per server that uses very little RAM and CPU              |
+| **Self-hosted**                  | You keep full control over your streaming servers                           |
 
 ## Supported Players:
 
@@ -95,145 +65,29 @@ This section shows the current status of support for different players and playe
 
 ### Video Playback Engines:
 
-| Status | Engine | Notes |
-| :----: | ------ | ----- |
-| ❔ | [AV-Pro](https://www.renderheads.com/content/docs/AVProVideo-v3/) | [![e2e Player Tests](https://github.com/OverlayFox/VRC-Haven/actions/workflows/e2e.yml/badge.svg?branch=main)](https://github.com/OverlayFox/VRC-Haven/actions/workflows/e2e.yml) <br> Uses Windows Media Foundation for playback on Windows. The e2e tests check HLS compliance and playback through Media Foundation, not AV-Pro itself |
-| ❔ | Unity Video Player | Not officially supported for [livestreams by VRChat](https://creators.vrchat.com/worlds/udon/video-players/#choosing-avpro-or-unity-video-player), but should play in practice |
+| Status | Engine                                                            | Notes                                                                                                                                                                                                                                                                                                                                     |
+| :----: | ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+|   ✅   | [AV-Pro](https://www.renderheads.com/content/docs/AVProVideo-v3/) | [![e2e Player Tests](https://github.com/OverlayFox/VRC-Haven/actions/workflows/e2e.yml/badge.svg?branch=main)](https://github.com/OverlayFox/VRC-Haven/actions/workflows/e2e.yml) <br> Uses Windows Media Foundation for playback on Windows. The e2e tests check HLS compliance and playback through Media Foundation, not AV-Pro itself |
+|   ❔   | Unity Video Player                                                | Not officially supported for [livestreams by VRChat](https://creators.vrchat.com/worlds/udon/video-players/#choosing-avpro-or-unity-video-player), but should play in practice                                                                                                                                                            |
 
 ### Video Players:
 
-| Status | Player | Notes |
-| :----: | ------ | ----- |
-| 🟡 | [ProTV](https://gitlab.com/techanon/protv) | Issue with a resync that can happen every 10 minutes which gets viewers stuck until they manually resync, tracked in [Ticket-#21](https://gitlab.com/techanon/protv/-/work_items/21) |
-| ❔ | [VideoTXL](https://github.com/vrctxl/VideoTXL) | |
-| ❔ | [USharpVideo](https://github.com/MerlinVR/USharpVideo) | |
-| ❔ | [VizVid](https://github.com/JLChnToZ/VVMW) | |
-| ❔ | [RiskiPlayer](https://github.com/RiskiVR/RiskiPlayer?utm_source=chatgpt.com) | |
-| ❔ | [YamaPlayer](https://github.com/koorimizuw/YamaPlayer) | |
-
-## Getting Started
-
-### What you need
-
-- A Linux or Windows machine with [Docker](https://docs.docker.com/get-docker/) installed, and access to its router or firewall settings
-- A free MaxMind account, set up in [step 1](#1-get-a-free-maxmind-license-key)
-- A streaming software like [OBS](https://obsproject.com/)
-
-### 1. Get a free MaxMind license key
-
-This step is only required once for the **Flagship** <br>
-Escorts don't need this.
-
-The Database is used to figure out where viewers are in the world to redirect them to the closest escort or flagship.
-
-1. [Sign up for a free GeoLite account](https://www.maxmind.com/en/geolite2/signup) and log in.
-2. Open the [license key page](https://www.maxmind.com/en/accounts/current/license-key) and click **Generate new license key**.
-3. Write down your **Account ID** and the **License key**. The key is only shown once, so keep it somewhere safe, and treat it like a password.
-
-The flagship downloads the database and keeps it up to date by itself.
-
-### 2. Download VRC-Haven and add your settings
-
-```bash
-git clone https://github.com/OverlayFox/VRC-Haven.git
-cd VRC-Haven
-```
-
-Open [`docker-compose.yml`](docker-compose.yml) and fill in the values marked `change me` under `flagship`:
-
-```yaml
-SRT_PASSPHRASE: choose-a-long-passphrase # Needs to be between 10-79 characters
-GEO_ACCOUNT_ID: "123456" # Your MaxMind Account ID from Step 1
-GEO_LICENSE_KEY: your-license-key # Your MaxMind License Key from Step 1
-```
-
-### 3. Open the ports
-
-Forward these on your router, or allow them in your server's firewall:
-
-| Port | Type | Used by              |
-| ---- | ---- | -------------------- |
-| 8890 | UDP  | OBS and your escorts |
-| 8080 | TCP  | Viewers              |
-
-### 4. Start the flagship
-
-```bash
-docker compose up -d
-```
-
-The first start builds VRC-Haven and downloads the database, so it takes a few minutes. Check on it with `docker compose logs -f`, and stop it with `docker compose down`. It restarts by itself after a reboot.
-
-### 5. Stream from OBS
-
-In OBS, open **Settings → Stream**, set **Service** to **Custom**, leave **Stream Key** empty, and put this in **Server**:
-
-```
-srt://<flagship ip>:8890?streamid=publish:ingest&passphrase=<passphrase>
-```
-
-In OBS under **Settings → Output**, use H.264 video with a keyframe interval of 1 or 2 seconds (Longer intervals add delay and increase memory usage) and AAC audio.<br>
-VRC-Haven always needs both, and disconnects OBS if video or audio is missing for 5 seconds. If you add an SRT `latency` to the URL, keep it well below 5 seconds, because it delays the start of your stream. <br>
-You can freely choose your bitrate and resolution. <br>
-Just remember your viewers need to download and decode the data and if their internet/PC isn't good enough, their stream might stall and stutter.
-
-### 6. Share the link
-
-```
-http://<flagship ip>:8080/vrchaven.m3u8
-```
-
-Paste it into a live-stream capable video player in your VRChat world. Viewers need **Allow Untrusted URLs** turned on in their VRChat settings.
-
-### 7. Add escorts (optional)
-
-On each helper server, clone VRC-Haven as in step 2, but fill in the values under `escort` instead. Use the same stream ID and passphrase as the flagship:
-
-```yaml
-SRT_PASSPHRASE: insert-the-same-passphrase-as-the-one-in-the-flagship
-HAVEN_FLAGSHIP_ADDRESS: <flagship public ip>
-```
-
-Open port 8080 TCP, then start it:
-
-```bash
-docker compose up -d escort
-```
-
-**That's it!** <br>
-Viewers near the escort are sent to it automatically, using the same link.
-
-### Updating
-
-```bash
-git pull --autostash
-docker compose up -d --build        # or: docker compose up -d --build escort
-```
-
-`--autostash` keeps the values you filled into `docker-compose.yml`.
-
-## Dashboard
-
-Both roles have a dashboard showing the publisher, escorts, redirects and viewers. Turn it on by filling in the username and password in `docker-compose.yml`, then run `docker compose up -d` again:
-
-```yaml
-DASHBOARD_USERNAME: admin
-DASHBOARD_PASSWORD: choose-a-password
-```
-
-Open `http://127.0.0.1:8090` on that machine, or get the same data as JSON at `/api/status`.
+| Status | Player                                                                       | Notes                                                                                                                                                                                |
+| :----: | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+|   🟡   | [ProTV](https://gitlab.com/techanon/protv)                                   | Issue with a resync that can happen every 10 minutes which gets viewers stuck until they manually resync, tracked in [Ticket-#21](https://gitlab.com/techanon/protv/-/work_items/21) |
+|   ❔   | [VideoTXL](https://github.com/vrctxl/VideoTXL)                               |                                                                                                                                                                                      |
+|   ❔   | [USharpVideo](https://github.com/MerlinVR/USharpVideo)                       |                                                                                                                                                                                      |
+|   ❔   | [VizVid](https://github.com/JLChnToZ/VVMW)                                   |                                                                                                                                                                                      |
+|   ❔   | [RiskiPlayer](https://github.com/RiskiVR/RiskiPlayer?utm_source=chatgpt.com) |                                                                                                                                                                                      |
+|   ❔   | [YamaPlayer](https://github.com/koorimizuw/YamaPlayer)                       |                                                                                                                                                                                      |
 
 ## Deploying Escorts to Linode
 
 Ansible playbooks can create one escort per Linode region for a flagship you already run. See the [Linode deployment guide](docs/ansible.md).
 
-## Debugging
+## Development
 
-**Logs:** set `LOG_LEVEL` to `trace`, `debug`, `info`, `warn` or `error`, and `LOG_FORMAT=json` for JSON lines. Lines carry `node` and `component`, and lines about one player carry `viewer_id`, so you can search for that ID to follow its whole session.
-
-**Live state:** turn on the [dashboard](#dashboard), or read `/api/status` while you reproduce a problem.
-
-**Profiling:** set `PROFILER_ADDRESS=localhost` and `PROFILER_PORT=6060`, then use the `pprof` commands below. Keep this off public interfaces, because profiles expose stack traces and memory contents. The commands use the heap profile unless you pick another with `PPROF_PROFILE=allocs`, `goroutine`, `profile` (30s CPU) and so on.
+Logging, live state and profiling are covered in the [development guide](docs/development.md).
 
 ## Roadmap
 
@@ -241,7 +95,7 @@ Ansible playbooks can create one escort per Linode region for a flagship you alr
 - [x] Code refactoring for improved readability and maintainability
 - [x] Better circular buffering
 - [x] MPEG-TS Demuxing
-- [x] RTSP Muxing
+- [x] ~~RTSP Muxing~~
 - [x] Move from RTSP to HLS due to VRC not implementing RTSP return codes
 - [x] Web interface for monitoring
 - [x] Configurable passphrase and stream ID
@@ -276,7 +130,7 @@ Changes are checked with Go unit tests, e2e tests, manual testing, static analys
 
 VRC-Haven does not use AI models, AI APIs or external AI services at runtime.
 
-You can read the full policy in the [AI Disclosure document](AI_DISCLOSURE.md).
+You can read the full policy in the [AI Disclosure document](docs/ai_disclosure.md).
 
 ## License
 
