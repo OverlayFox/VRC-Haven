@@ -40,6 +40,9 @@ type connection struct {
 	writeFailingSince time.Time
 	writeDrops        uint64
 
+	// readMtx keeps Read from adding to wg once close waits on it
+	readMtx sync.Mutex
+
 	wg     sync.WaitGroup
 	ctx    context.Context
 	cancel context.CancelFunc
@@ -211,6 +214,16 @@ func (c *connection) WritePacket(pkt packet.Packet) error {
 }
 
 func (c *connection) Read() chan packet.Packet {
+	c.readMtx.Lock()
+	defer c.readMtx.Unlock()
+	if c.ctx.Err() != nil {
+		// No reader starts that could reconnect when it ends
+		c.redialFlagship()
+		pktCh := make(chan packet.Packet)
+		close(pktCh)
+		return pktCh
+	}
+
 	pktCh, errCh := c.read()
 	c.wg.Go(func() {
 		for {
@@ -247,6 +260,8 @@ func (c *connection) close() {
 	if err != nil {
 		c.logger.Error().Err(err).Msg("Failed to close SRT connection")
 	}
+	c.readMtx.Lock()
+	defer c.readMtx.Unlock()
 	c.wg.Wait()
 
 	c.logger.Info().Msg("SRT connection closed")
