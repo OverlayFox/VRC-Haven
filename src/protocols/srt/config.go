@@ -16,6 +16,9 @@ type Config struct {
 	StreamID   string `required:"always" koanf:"stream_id"`
 
 	IsFlagship bool `koanf:"-"`
+
+	// AcceptUnlocatedEscorts is set by the flagship in redirection-testing mode, where the distance to an escort does not matter.
+	AcceptUnlocatedEscorts bool `koanf:"-"`
 }
 
 func (c *Config) Validate() error {

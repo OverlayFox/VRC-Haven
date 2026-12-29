@@ -192,6 +192,46 @@ func TestFlagshipDoesNotRedirectWatchingViewer(t *testing.T) {
 	}
 }
 
+// testingHaven leaves out GetClosestEscort, so looking at distances panics.
+type testingHaven struct {
+	types.Haven
+
+	escort types.ConnectionSRT
+}
+
+func (h *testingHaven) GetFirstEscort() types.ConnectionSRT { return h.escort }
+
+func TestRedirectionTesting(t *testing.T) {
+	var config hls.Config
+	config.SetDefaults()
+	config.IsFlagship = true
+	config.RedirectionTesting = true
+	haven := &testingHaven{}
+	s, err := hls.New(t.Context(), zerolog.Nop(), config, haven, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	rec := serve(s, "/vrchaven.m3u8")
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Errorf("status %d without an escort, want 503", rec.Code)
+	}
+	if rec.Header().Get("Retry-After") == "" {
+		t.Error("no Retry-After without an escort")
+	}
+	for _, want := range []string{"redirection-testing", "no escort is connected"} {
+		if !strings.Contains(rec.Body.String(), want) {
+			t.Errorf("error %q does not mention %q", rec.Body.String(), want)
+		}
+	}
+
+	haven.escort = stubEscort{}
+	rec = serve(s, "/vrchaven.m3u8")
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "http://"+escortAddr+"/vrchaven.m3u8") {
+		t.Errorf("status %d, player was not redirected to the escort:\n%s", rec.Code, rec.Body.String())
+	}
+}
+
 func TestCloseDoesNotWaitForStalledClient(t *testing.T) {
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {

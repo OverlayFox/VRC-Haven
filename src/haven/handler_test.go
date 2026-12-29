@@ -250,6 +250,28 @@ func TestGetClosestEscort(t *testing.T) {
 	}
 }
 
+func TestGetFirstEscort(t *testing.T) {
+	h, err := haven.NewHaven(t.Context(), zerolog.Nop(), haven.Config{IsFlagship: true}, nil, "passphrase", "ingest")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer h.Close()
+
+	if got := h.GetFirstEscort(); got != nil {
+		t.Fatalf("first escort = %v, want none", got)
+	}
+	first, second := newStubEscort(t), newStubEscort(t)
+	for _, escort := range []*stubEscort{first, second} {
+		defer close(escort.packets)
+		if err := h.AddConnection(escort); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := h.GetFirstEscort(); got != first {
+		t.Fatalf("first escort = %v, want the one that connected first", got)
+	}
+}
+
 func TestPublisherDisconnectsRightAfterConnecting(t *testing.T) {
 	h, err := haven.NewHaven(t.Context(), zerolog.Nop(), haven.Config{IsFlagship: true}, nil, "passphrase", "ingest")
 	if err != nil {

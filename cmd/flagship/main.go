@@ -56,6 +56,7 @@ func main() {
 	}
 	hlsServer.Start()
 
+	config.SRT.AcceptUnlocatedEscorts = config.HLS.RedirectionTesting
 	srtServer, err := srt.New(ctx, logger, config.SRT, haven, locator)
 	if err != nil {
 		logger.Panic().Err(err).Msg("Failed to create SRT server")

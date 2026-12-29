@@ -71,7 +71,7 @@ func NewConnection(upstreamCtx context.Context, logger zerolog.Logger, haven typ
 	return c, nil
 }
 
-func NewConnectionFromRequest(upstreamCtx context.Context, logger zerolog.Logger, haven types.Haven, locator types.Locator, connReq goSrt.ConnRequest) (types.ConnectionSRT, error) {
+func NewConnectionFromRequest(upstreamCtx context.Context, logger zerolog.Logger, haven types.Haven, locator types.Locator, connReq goSrt.ConnRequest, acceptUnlocatedEscorts bool) (types.ConnectionSRT, error) {
 	c := &connection{
 		logger: logger,
 
@@ -104,11 +104,12 @@ func NewConnectionFromRequest(upstreamCtx context.Context, logger zerolog.Logger
 		if err != nil {
 			c.location, err = locateAdvertisedAddr(upstreamCtx, locator, c.advertisedAddr)
 		}
-		if err != nil {
+		if err != nil && !acceptUnlocatedEscorts {
 			connReq.Reject(goSrt.REJ_ROGUE)
 			return nil, fmt.Errorf("escort's connection and advertised address have no known location: %w", err)
 		}
-	} else if err != nil {
+	}
+	if err != nil {
 		c.logger.Error().Err(err).Msg("failed to get location for new connection")
 	}
 	c.writeDropLogger = types.NewDropLogger(c.logger)

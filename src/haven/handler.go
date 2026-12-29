@@ -122,6 +122,16 @@ func (h *Haven) GetClosestEscort(location types.Location) types.ConnectionSRT {
 	return closestEscort
 }
 
+func (h *Haven) GetFirstEscort() types.ConnectionSRT {
+	h.escortMtx.RLock()
+	defer h.escortMtx.RUnlock()
+
+	if len(h.escorts) == 0 {
+		return nil
+	}
+	return h.escorts[0]
+}
+
 func (h *Haven) AddConnection(conn types.Connection) error {
 	switch conn.GetType() {
 	case types.ConnectionTypeEscort:

@@ -136,3 +136,18 @@ func TestLoadConfigMaxUploadMbps(t *testing.T) {
 		}
 	}
 }
+
+func TestLoadConfigRedirectionTesting(t *testing.T) {
+	writeEnvFile(t, validEnvFile)
+
+	for value, want := range map[string]bool{"": false, "false": false, "true": true} {
+		t.Setenv("HLS_REDIRECTION_TESTING", value)
+		config, err := src.LoadConfig(false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if config.HLS.RedirectionTesting != want {
+			t.Errorf("redirection testing = %v for %q, want %v", config.HLS.RedirectionTesting, value, want)
+		}
+	}
+}
