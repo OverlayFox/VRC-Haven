@@ -13,7 +13,12 @@ import (
 	"github.com/OverlayFox/VRC-Haven/src/types"
 )
 
-const SamplesPerFrame = 1024
+const (
+	SamplesPerFrame = 1024
+
+	// noRateIndex can't collide with a real index, which has only 4 bits.
+	noRateIndex uint8 = 0xFF
+)
 
 type AACFrameSplitter struct {
 	logger zerolog.Logger
@@ -24,14 +29,20 @@ type AACFrameSplitter struct {
 	recentDTS     time.Duration
 	maxAudioDrift time.Duration
 
+	rateIndex uint8
+	// pendingRateIndex is a differing index seen once, which is damage unless the next frame has it too
+	pendingRateIndex uint8
+
 	isInitialized atomic.Bool
 }
 
 func NewAACFrameSplitter(logger zerolog.Logger, maxAudioDrift time.Duration) *AACFrameSplitter {
 	return &AACFrameSplitter{
-		logger:        logger,
-		sampledLogger: types.NewSampledLogger(logger),
-		maxAudioDrift: maxAudioDrift,
+		logger:           logger,
+		sampledLogger:    types.NewSampledLogger(logger),
+		maxAudioDrift:    maxAudioDrift,
+		rateIndex:        noRateIndex,
+		pendingRateIndex: noRateIndex,
 	}
 }
 
@@ -51,10 +62,26 @@ func (s *AACFrameSplitter) calculateFrameDuration(frameData []byte) (time.Durati
 	return time.Duration(SamplesPerFrame) * time.Second / time.Duration(rate), nil
 }
 
+// acceptRate returns false for a sample rate that differs from the stream's, until two frames in a row have it.
+func (s *AACFrameSplitter) acceptRate(index uint8) bool {
+	if s.rateIndex != noRateIndex && index != s.rateIndex && index != s.pendingRateIndex {
+		s.pendingRateIndex = index
+		return false
+	}
+	if s.rateIndex != noRateIndex && index != s.rateIndex {
+		s.logger.Info().Int("old_rate", codec.AAC_Sampling_Idx[s.rateIndex]).
+			Int("new_rate", codec.AAC_Sampling_Idx[index]).
+			Msg("AAC sample rate changed")
+	}
+	s.rateIndex = index
+	s.pendingRateIndex = noRateIndex
+	return true
+}
+
 // splitADTS replaces codec.SplitAACFrame, which panics or loops forever on damaged data.
-// It skips damaged data in front of a sync word, but drops the rest once a frame is cut off or has a bad length or sample rate.
+// It skips damaged data in front of a sync word, but drops the rest once a frame is cut off or has a bad length or an unexpected sample rate.
 // It returns false if anything was skipped or dropped.
-func splitADTS(data []byte, onFrame func(aac []byte)) bool {
+func (s *AACFrameSplitter) splitADTS(data []byte, onFrame func(aac []byte)) bool {
 	intact := true
 	var header codec.ADTS_Frame_Header
 	for len(data) > 0 {
@@ -68,8 +95,9 @@ func splitADTS(data []byte, onFrame func(aac []byte)) bool {
 		}
 		header.Decode(data)
 		length := int(header.Variable_Header.Frame_length)
-		validRate := int(header.Fix_Header.Sampling_frequency_index) < len(codec.AAC_Sampling_Idx)
-		if length < types.ADTSHeaderSize || length > len(data) || !validRate {
+		rateIndex := header.Fix_Header.Sampling_frequency_index
+		validRate := int(rateIndex) < len(codec.AAC_Sampling_Idx)
+		if length < types.ADTSHeaderSize || length > len(data) || !validRate || !s.acceptRate(rateIndex) {
 			return false
 		}
 		onFrame(data[:length])
@@ -102,7 +130,7 @@ func (s *AACFrameSplitter) SplitFrameWithTiming(pesData []byte, basePTS, baseDTS
 	recentPTS := s.recentPTS
 	recentDTS := s.recentDTS
 
-	intact := splitADTS(pesData, func(aacFrameData []byte) {
+	intact := s.splitADTS(pesData, func(aacFrameData []byte) {
 		duration, err := s.calculateFrameDuration(aacFrameData)
 		if err != nil {
 			s.logger.Error().Err(err).Msg("Failed to calculate AAC frame duration")
