@@ -89,6 +89,8 @@ Ansible playbooks can create one escort per Linode region for a flagship you alr
 
 Logging, live state and profiling are covered in the [development guide](docs/development.md).
 
+Want to report a bug or submit a change? See the [contributing guide](CONTRIBUTING.md).
+
 ## Roadmap
 
 - [x] Proof of Concept
@@ -112,25 +114,17 @@ Logging, live state and profiling are covered in the [development guide](docs/de
 
 ## AI Disclosure
 
-**In this project, people make the decisions and machines don't.**
+**VRC-Haven is AI-assisted, not vibe coded.**
 
-> "A computer can never be held accountable, therefore a computer must never make a management decision." (IBM, 1979)
+Vibe coding means letting an AI write the software and shipping the result without understanding it. That is not how this project works:
 
-VRC-Haven is developed with help from Claude (Anthropic). Claude is used as a tool, never as a decision maker. AI may suggest improvements and refactors to existing code, help with debugging and write documentation. It may also write tests in full, because unit and e2e tests lock in behaviour that a human has already decided on. AI does not choose the tech stack, add dependencies or rewrite large parts of the code. People make those decisions.
+- **People make the decisions.** Humans choose the architecture, the tech stack and the dependencies.
+- **AI is a tool.** Claude (Anthropic) helps to improve and refactor existing code, debug, write tests and write documentation.
+- **People review and answer for the code.** AI-assisted changes have to be reviewed and understood by a human before they are accepted, and whoever submits a change is responsible for it.
 
-- **You own what you push.** It doesn't matter who or what wrote the code, but whoever submits it must understand it and answer for it. "The AI wrote it" is not an excuse.
-- **No AI signatures in commits or PRs.** Commits carry only the name of the person who made them. CI rejects AI `Co-Authored-By` trailers and "Generated with" lines.
-- **Every bug gets an issue,** and the PR that fixes it links to that issue (`Fixes #123`).
-- **Keep it simple, stupid.** Changes stay as small and simple as possible.
+VRC-Haven does not use AI at runtime.
 
-Changes are checked with Go unit tests, e2e tests, manual testing, static analysis, linting and CI. The repository also has a Claude Code setup in [`CLAUDE.md`](CLAUDE.md) and [`.claude`](.claude) that follows these rules:
-
-- A Go reviewer and a video streaming reviewer check changes before they are committed. They report findings for a person to act on.
-- A bug-ticket agent opens an issue when a person decides that a bug needs one.
-
-VRC-Haven does not use AI models, AI APIs or external AI services at runtime.
-
-You can read the full policy in the [AI Disclosure document](docs/ai_disclosure.md).
+You can read the full policy in the [contributing guide](CONTRIBUTING.md#ai-disclosure).
 
 ## License
 
