@@ -49,6 +49,10 @@ func (p *LivePlaylist) OldestSeq() uint64 {
 	return p.segments[0].seq
 }
 
+func (s *Server) Stream() *LiveStream {
+	return s.stream
+}
+
 func NewLiveStream() *LiveStream {
 	return newLiveStream(zerolog.Nop())
 }
