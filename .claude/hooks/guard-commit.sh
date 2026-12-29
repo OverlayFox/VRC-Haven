@@ -17,6 +17,28 @@ match($0, /"command" *: *"([^"\\]|\\.)*"/) {
 	gsub(/\\"/, "\"", cmd)
 	gsub(/\001/, "\\\\", cmd)
 
+	# Drop heredoc bodies. Without a closing word it was no heredoc, so the held lines are kept.
+	n = split(cmd, lines, "\n")
+	cmd = held = word = ""
+	for (i = 1; i <= n; i++) {
+		if (word != "") {
+			line = lines[i]
+			sub(/^\t+/, "", line)
+			held = held "\n" lines[i]
+			if (line == word) held = word = ""
+			continue
+		}
+		cmd = cmd "\n" lines[i]
+		if (match(lines[i], /<<-?[ \t]*["\047\\]?[A-Za-z_][A-Za-z0-9_]*/)) {
+			word = substr(lines[i], RSTART, RLENGTH)
+			sub(/^<<-?[ \t]*["\047\\]?/, "", word)
+		}
+	}
+	cmd = cmd held
+
+	# Drop quoted text and comments (\047 is a single quote).
+	gsub(/"([^"\\]|\\.)*"|\047[^\047]*\047|\\.|(^|[ \t\n])#[^\n]*/, "", cmd)
+
 	want = mode == "commit" ? "git[ \t]+commit" : "gh[ \t]+pr[ \t]+create"
 	if (cmd ~ ("(^|[^A-Za-z0-9_.-])" want "([^A-Za-z0-9_-]|$)")) found = 1
 }
