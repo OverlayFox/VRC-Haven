@@ -52,6 +52,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - [#90](https://github.com/OverlayFox/VRC-Haven/issues/90) - the flagship now rejects escorts whose location is unknown, viewers were redirected to them wherever they really were.
 - [#90](https://github.com/OverlayFox/VRC-Haven/issues/90) - the flagship now finds its location when `HAVEN_PUBLIC_ADDRESS` is a hostname.
 - [#125](https://github.com/OverlayFox/VRC-Haven/issues/125) - closing an SRT connection right after it opened no longer causes a data race.
+- [#80](https://github.com/OverlayFox/VRC-Haven/issues/80) - the Claude Code commit guard no longer blocks commands that don't commit, or marks their Go changes as reviewed.
 
 ## [alpha-0.1.0] - 2026-12-26
 
