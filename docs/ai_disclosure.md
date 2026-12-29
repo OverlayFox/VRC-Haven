@@ -1,9 +1,11 @@
 # AI Disclosure
 
+> "A computer can never be held accountable, therefore a computer must never make a management decision." (IBM, 1979)
+
 **TLDR:** <br>
 AI is a tool, not a medium or decision maker. <br>
 It is allowed to support you but it's not there to do the work for you. <br>
-You are responsible for you own code and you will be blocked if you submit AI generated pull requests and can't answer questions about it.
+You are responsible for your own code and you will be blocked if you submit AI generated pull requests and can't answer questions about it.
 
 ## Overview
 
@@ -28,10 +30,17 @@ AI assistance has been limited to the following development activities:
 
 - **Code improvements and refactoring:** Suggesting improvements to existing Go code, readability, maintainability, and structure.
 - **Debugging and troubleshooting:** Helping investigate potential bugs, understand errors, and explore possible solutions.
-- **Testing:** Assisting with the creation and improvement of Go unit tests.
+- **Testing:** Assisting with the creation and improvement of Go unit and e2e tests. AI may write tests in full, because they lock in behaviour that a human has already decided on.
 - **Documentation:** Assisting with writing and improving project documentation, including the README.
 
 AI-generated suggestions are treated as recommendations rather than authoritative solutions.
+
+AI does not choose the tech stack, add dependencies or rewrite large parts of the code. People make those decisions.
+
+The repository also has a Claude Code setup in [`CLAUDE.md`](../CLAUDE.md) and [`.claude`](../.claude) that follows these rules:
+
+- A Go reviewer and a video streaming reviewer check changes before they are committed. They report findings for a person to act on.
+- A bug-ticket agent opens an issue when a person decides that a bug needs one.
 
 ## Human Oversight and Verification
 
@@ -45,6 +54,7 @@ Human oversight is maintained throughout the development process.
 The project uses several verification practices, including:
 
 - Go unit tests
+- End-to-end tests
 - Manual testing
 - Static analysis and linting
 - Automated CI/CD (Runner) checks
@@ -65,16 +75,7 @@ The use of AI described in this document relates exclusively to the software dev
 
 ## Contributor Policy
 
-AI-assisted contributions from external contributors are permitted, subject to maintainer approval.
-
-Contributors must:
-
-- Review and understand any AI-generated code they submit.
-- Verify that submitted code behaves as intended.
-- Ensure that contributions comply with the project's licensing and contribution requirements.
-- Remain accountable for the correctness, quality, and originality of their contributions.
-
-Maintainers may request clarification about AI involvement where necessary.
+AI-assisted contributions from external contributors are permitted, subject to maintainer approval. The rules for them are in the [contributing guide](../CONTRIBUTING.md#using-ai).
 
 ## Responsibility and Accountability
 
@@ -90,4 +91,4 @@ This disclosure is intended to provide transparency about the role of AI in the 
 
 As the project evolves, its AI usage and development practices may change. This document will be updated when those changes materially affect how AI is used in the project.
 
-Last updated: November 2026.
+Last updated: December 2026.

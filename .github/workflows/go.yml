@@ -41,7 +41,7 @@ jobs:
           # Same pattern as .claude/hooks/guard-commit.sh
           pattern='co-authored-by:.{0,60}(claude|anthropic|copilot|openai|chatgpt|gemini|cursor)|generated (with|by) .{0,30}(claude|copilot|chatgpt|gemini|cursor)'
           if { git log --format=%B "$BASE_SHA..$HEAD_SHA"; printf '%s\n' "$PR_BODY"; } | grep -iE "$pattern"; then
-            echo "::error::Remove the AI attribution above. The human who opens the PR owns the change (see docs/ai_disclosure.md)."
+            echo "::error::Remove the AI attribution above. The human who opens the PR owns the change (see CONTRIBUTING.md)."
             exit 1
           fi
 
