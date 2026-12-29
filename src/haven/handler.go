@@ -61,7 +61,9 @@ func NewHaven(upstreamCtx context.Context, logger zerolog.Logger, config Config,
 		cancel: cancel,
 	}
 	if locator != nil {
-		location, err := locatePublicAddress(ctx, locator, config.PublicAddress)
+		lookupCtx, lookupCancel := context.WithTimeout(ctx, 5*time.Second)
+		defer lookupCancel()
+		location, err := types.LocateHost(lookupCtx, locator, config.PublicAddress)
 		if err != nil {
 			h.logger.Warn().Err(err).Msg("failed to get the haven's location, viewers will not be redirected to escorts")
 		}
@@ -110,9 +112,6 @@ func (h *Haven) GetClosestEscort(location types.Location) types.ConnectionSRT {
 
 	for _, escort := range h.escorts {
 		escortLocation := escort.GetLocation()
-		if !escortLocation.IsSet() {
-			continue
-		}
 		distance := escortLocation.GetDistanceBetween(clientGeoPoint)
 		if distance < closestDistance {
 			closestDistance = distance

@@ -90,6 +90,8 @@ docker compose up -d escort
 **That's it!** <br>
 Viewers near the escort are sent to it automatically, using the same link.
 
+The flagship rejects an escort if it can't find the location of its IP address or its `HAVEN_PUBLIC_ADDRESS`. The escort then only logs `connection rejected` and keeps trying, the reason is in the flagship's log.
+
 ## Dashboard
 
 Both roles have a dashboard showing the publisher, escorts, redirects and viewers. Turn it on by filling in the username and password in `docker-compose.yml`, then run `docker compose up -d` again:

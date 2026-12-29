@@ -203,9 +203,7 @@ func TestGetClosestEscort(t *testing.T) {
 		unlocated = "203.0.113.1"
 	)
 	munich := types.Location{Latitude: 48.1, Longitude: 11.6}
-	lagos := types.Location{Latitude: 6.5, Longitude: 3.4}
 	newYork := types.Location{Latitude: 40.7, Longitude: -74}
-	unknown := types.Location{}
 
 	tests := []struct {
 		name          string
@@ -219,8 +217,6 @@ func TestGetClosestEscort(t *testing.T) {
 		{name: "flagship behind a hostname", publicAddress: hostname, escorts: []types.Location{newYork, munich}, viewer: munich, want: 1},
 		{name: "unlocated flagship without escorts", publicAddress: unlocated, viewer: munich, want: -1},
 		{name: "unlocated flagship with escorts", publicAddress: unlocated, escorts: []types.Location{newYork, munich}, viewer: munich, want: -1},
-		{name: "unlocated escort", publicAddress: located, escorts: []types.Location{unknown}, viewer: lagos, want: -1},
-		{name: "unlocated escort next to a located one", publicAddress: located, escorts: []types.Location{unknown, munich}, viewer: munich, want: 1},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

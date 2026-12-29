@@ -85,20 +85,28 @@ func NewConnectionFromRequest(upstreamCtx context.Context, logger zerolog.Logger
 		return nil, err
 	}
 
-	c.location, err = locator.GetLocation(connReq.RemoteAddr())
-	if err != nil {
-		c.logger.Error().Err(err).Msg("failed to get location for new connection")
-		c.location = types.Location{}
-	}
 	c.connType = streamID.connectionType
+	c.location, err = locator.GetLocation(connReq.RemoteAddr())
 
 	if c.connType == types.ConnectionTypeEscort {
-		c.advertisedAddr, err = resolveAdvertisedAddr(streamID.advertisedAddr, connReq.RemoteAddr())
-		if err != nil {
+		var addrErr error
+		c.advertisedAddr, addrErr = resolveAdvertisedAddr(streamID.advertisedAddr, connReq.RemoteAddr())
+		if addrErr != nil {
 			connReq.Reject(goSrt.REJ_ROGUE)
-			return nil, err
+			return nil, addrErr
 		}
 		c.logger = c.logger.With().Str("hls_addr", c.advertisedAddr).Logger()
+
+		// An escort on a private network has no locatable connection address
+		if err != nil {
+			c.location, err = locateAdvertisedAddr(upstreamCtx, locator, c.advertisedAddr)
+		}
+		if err != nil {
+			connReq.Reject(goSrt.REJ_ROGUE)
+			return nil, fmt.Errorf("escort's connection and advertised address have no known location: %w", err)
+		}
+	} else if err != nil {
+		c.logger.Error().Err(err).Msg("failed to get location for new connection")
 	}
 	c.writeDropLogger = types.NewDropLogger(c.logger)
 

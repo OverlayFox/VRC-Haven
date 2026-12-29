@@ -1,6 +1,7 @@
 package srt
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -78,6 +79,17 @@ func resolveAdvertisedAddr(advertised string, remote net.Addr) (string, error) {
 	}
 
 	return net.JoinHostPort(host, port), nil
+}
+
+func locateAdvertisedAddr(ctx context.Context, locator types.Locator, advertised string) (types.Location, error) {
+	host, _, err := net.SplitHostPort(advertised)
+	if err != nil {
+		return types.Location{}, err
+	}
+	// The escort's handshake waits for this, gosrt gives up on it after 3s
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	return types.LocateHost(ctx, locator, host)
 }
 
 // isHostname reports whether host is a DNS name, so an advertised address cannot smuggle a path or userinfo into redirect URLs.

@@ -6,14 +6,11 @@ import (
 	"fmt"
 	"io"
 	"math/rand/v2"
-	"net"
 	"net/http"
 	"net/netip"
 	"slices"
 	"strings"
 	"time"
-
-	"github.com/OverlayFox/VRC-Haven/src/types"
 )
 
 const maxIPResponseSize = 64 // longest textual IPv6 address is 45 chars, leave room for surrounding whitespace.
@@ -39,26 +36,6 @@ func (c *Config) ResolvePublicAddress(ctx context.Context) error {
 	}
 	c.PublicAddress = addr.String()
 	return nil
-}
-
-func locatePublicAddress(ctx context.Context, locator types.Locator, address string) (types.Location, error) {
-	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
-
-	ips, err := net.DefaultResolver.LookupIPAddr(ctx, address)
-	if err != nil {
-		return types.Location{}, fmt.Errorf("failed to resolve public address: %w", err)
-	}
-
-	// The geo database may only know one of a hostname's IPv4 and IPv6 addresses
-	var location types.Location
-	for i := range ips {
-		location, err = locator.GetLocation(&ips[i])
-		if err == nil {
-			return location, nil
-		}
-	}
-	return types.Location{}, err
 }
 
 func getPublicIP(ctx context.Context) (netip.Addr, error) {
