@@ -99,7 +99,7 @@ func (s *server) Start() {
 				connectionLogger := s.logger.With().Str("remote_addr", req.RemoteAddr().String()).Str("stream_id", req.StreamId()).Logger()
 				connectionLogger.Info().Msg("Accepted new SRT connection")
 				s.wg.Go(func() {
-					conn, err := NewConnectionFromRequest(s.ctx, connectionLogger, s.haven, s.locator, req)
+					conn, err := NewConnectionFromRequest(s.ctx, connectionLogger, s.haven, s.locator, req, s.config.AcceptUnlocatedEscorts)
 					if err != nil {
 						connectionLogger.Error().Err(err).Msg("Failed to handle SRT connection")
 						return

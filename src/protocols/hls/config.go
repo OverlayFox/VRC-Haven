@@ -21,6 +21,9 @@ type Config struct {
 
 	// MaxUploadMbps is what an escort can upload to its viewers, reported to the flagship. 0 means not set.
 	MaxUploadMbps float64 `koanf:"max_upload_mbps"`
+
+	// RedirectionTesting makes a flagship send every player to an escort, wherever they are, and never serve the stream itself.
+	RedirectionTesting bool `koanf:"redirection_testing"`
 }
 
 func (c *Config) Validate() error {

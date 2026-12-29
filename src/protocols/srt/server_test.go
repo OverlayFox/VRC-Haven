@@ -135,15 +135,18 @@ func TestEscortNeedsLocation(t *testing.T) {
 	berlin := types.Location{Latitude: 52.5, Longitude: 13.4}
 	newYork := types.Location{Latitude: 40.7, Longitude: -74}
 	tests := []struct {
-		name       string
-		advertised string
-		locator    stubLocator
-		want       types.Location // not set when the escort is rejected
+		name            string
+		advertised      string
+		locator         stubLocator
+		acceptUnlocated bool
+		want            types.Location // not set when the escort is rejected or accepted without a location
 	}{
 		{name: "connection address", advertised: "198.51.100.1:8080", locator: stubLocator{"udp/127.0.0.1": berlin, "ip/198.51.100.1": newYork}, want: berlin},
 		{name: "advertised IP", advertised: "198.51.100.1:8080", locator: stubLocator{"ip/198.51.100.1": newYork}, want: newYork},
 		{name: "advertised hostname", advertised: "localhost:8080", locator: stubLocator{"ip/127.0.0.1": newYork, "ip/::1": newYork}, want: newYork},
 		{name: "neither", advertised: "198.51.100.1:8080", locator: stubLocator{}},
+		{name: "neither in redirection-testing mode", advertised: "198.51.100.1:8080", locator: stubLocator{}, acceptUnlocated: true},
+		{name: "located in redirection-testing mode", advertised: "198.51.100.1:8080", locator: stubLocator{"ip/198.51.100.1": newYork}, acceptUnlocated: true, want: newYork},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -156,7 +159,7 @@ func TestEscortNeedsLocation(t *testing.T) {
 			free.Close()
 
 			h := stubHaven{added: make(chan types.ConnectionSRT, 1)}
-			server, err := srt.New(t.Context(), zerolog.Nop(), srt.Config{Address: "127.0.0.1", Port: addr.Port}, h, tt.locator)
+			server, err := srt.New(t.Context(), zerolog.Nop(), srt.Config{Address: "127.0.0.1", Port: addr.Port, AcceptUnlocatedEscorts: tt.acceptUnlocated}, h, tt.locator)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -167,7 +170,7 @@ func TestEscortNeedsLocation(t *testing.T) {
 			config.StreamId = srt.EscortStreamID("ingest", tt.advertised)
 			config.Passphrase = passphrase
 			conn, err := gosrt.Dial("srt", addr.String(), config)
-			if !tt.want.IsSet() {
+			if !tt.want.IsSet() && !tt.acceptUnlocated {
 				if err == nil {
 					conn.Close()
 					t.Fatal("flagship accepted an escort without a location")

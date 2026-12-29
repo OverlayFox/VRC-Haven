@@ -79,6 +79,9 @@ func (s *Server) Start() {
 		}
 	})
 	s.logger.Info().Str("address", s.config.Address).Int("port", s.config.Port).Msg("HLS server started")
+	if s.config.IsFlagship && s.config.RedirectionTesting {
+		s.logger.Warn().Msg("redirection-testing mode is enabled, every player is redirected to an escort and the stream fails while none is connected")
+	}
 }
 
 func (s *Server) Close() {
@@ -292,10 +295,22 @@ func (s *Server) monitor() {
 	}
 }
 
+const errMsgNoEscortToTest = "HLS stream failed: redirection-testing mode is enabled (HLS_REDIRECTION_TESTING) but no escort is connected to redirect to"
+
 func (s *Server) tryRedirectToEscort(w http.ResponseWriter, r *http.Request) bool {
 	// Segment names carry this server's playlist session, so an escort can never serve them
 	if r.URL.Path != "/"+playlistFilename {
 		return false
+	}
+	if s.config.RedirectionTesting {
+		escort := s.haven.GetFirstEscort()
+		if escort == nil {
+			logClient(s.logger.Error(), r).Int("status", http.StatusServiceUnavailable).Msg(errMsgNoEscortToTest)
+			respondUnavailable(w, noStreamRetryAfter, errMsgNoEscortToTest)
+			return true // handled (with error)
+		}
+		s.redirectToEscort(w, r, escort)
+		return true
 	}
 	// A media playlist must not turn into a master playlist while a player follows it
 	if s.stream.viewers.isWatching(r) {
@@ -319,6 +334,11 @@ func (s *Server) tryRedirectToEscort(w http.ResponseWriter, r *http.Request) boo
 		return false // no escort, continue locally
 	}
 
+	s.redirectToEscort(w, r, escort)
+	return true
+}
+
+func (s *Server) redirectToEscort(w http.ResponseWriter, r *http.Request, escort types.ConnectionSRT) {
 	target := url.URL{
 		Scheme:   "http",
 		Host:     escort.GetAdvertisedAddr(),
@@ -327,7 +347,6 @@ func (s *Server) tryRedirectToEscort(w http.ResponseWriter, r *http.Request) boo
 	}
 
 	s.serveManifestRedirect(w, r, &target)
-	return true
 }
 
 func (s *Server) serveManifestRedirect(w http.ResponseWriter, r *http.Request, target *url.URL) {
