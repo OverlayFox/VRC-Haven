@@ -122,7 +122,7 @@ Vibe coding means letting an AI write the software and shipping the result witho
 - **People review and answer for the code.** AI-assisted changes have to be reviewed and understood by a human before they are accepted, and whoever submits a change is responsible for it.
 
 VRC-Haven does not use AI at runtime. <br>
-You can read the full policy in the [contributing guide](CONTRIBUTING.md#ai-disclosure).
+You can read the full policy in the [AI disclosure](docs/ai_disclosure.md).
 
 ## License
 

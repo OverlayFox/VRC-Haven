@@ -4,10 +4,10 @@ Self-hosted streaming network for VRChat, written in Go. A flagship takes one SR
 
 ## The rules
 
-The AI Disclosure in [CONTRIBUTING.md](CONTRIBUTING.md#ai-disclosure) is the source of truth. AI is a tool here, not a decision maker: "A computer can never be held accountable, therefore a computer must never make a management decision." (IBM, 1979)
+The "Using AI" section in [CONTRIBUTING.md](CONTRIBUTING.md#using-ai) is the source of truth. AI is a tool here, not a decision maker: "A computer can never be held accountable, therefore a computer must never make a management decision." (IBM, 1979)
 
 - **You suggest, the human decides.** Ask before making any change the user did not ask for.
-- **Stay inside "How AI Is Used"** in CONTRIBUTING.md: improve, refactor, debug, test and document the code that exists. Do not add dependencies, swap libraries, change the architecture or rewrite large parts of the code. If you think one of those is needed, explain why and let the human decide.
+- **Stay inside "Using AI"** in CONTRIBUTING.md: improve, refactor, debug, test and document the code that exists. Do not add dependencies, swap libraries, change the architecture or rewrite large parts of the code. If you think one of those is needed, explain why and let the human decide.
 - **Keep it simple, stupid.** Make the smallest, simplest change that solves the problem. No speculative abstractions, options or layers.
 - **Memory and CPU come first.** Avoid allocations and copies per frame or packet in hot paths, reuse buffers, and don't add goroutines or buffers per viewer without a reason. Code must behave the same on Windows and Linux.
 - **Comments only for the unusual.** Comment a variable or function only when it does something out of the ordinary. Obvious code gets no comment and no doc comment.

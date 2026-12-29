@@ -27,7 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - [#138](https://github.com/OverlayFox/VRC-Haven/issues/138) - moved `test/mfplayer` and `testdata/e2e/clip.ts` into one `tests` folder.
 - shortened ReadMe and added `getting-started.md`, `development.md`, `ansible.md` and moved `ai_disclosure.md` into `/docs`
 - [#144](https://github.com/OverlayFox/VRC-Haven/issues/144) - references to the AI disclosure now point to `docs/ai_disclosure.md`.
-- added `CONTRIBUTING.md`, moved `docs/ai_disclosure.md` into it and shortened the README's AI disclosure.
+- added `CONTRIBUTING.md` with the rules for using AI and shortened the README's AI disclosure.
 
 ### Fixed
 
