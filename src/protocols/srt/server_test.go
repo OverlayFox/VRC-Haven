@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"net"
+	"strings"
 	"testing"
 	"time"
 
@@ -112,6 +113,81 @@ func TestCloseDisconnectsFromFlagship(t *testing.T) {
 
 	if err := server.Dial(flagshipAddr, "escort:ingest:127.0.0.1:8080", passphrase); !errors.Is(err, context.Canceled) {
 		t.Fatalf("Dial after Close = %v, want context.Canceled", err)
+	}
+}
+
+// stubLocator only knows the addresses it holds, as network/IP. The network tells a connection's address (udp) from a looked up one (ip).
+type stubLocator map[string]types.Location
+
+func (l stubLocator) GetLocation(addr net.Addr) (types.Location, error) {
+	host, _, err := net.SplitHostPort(addr.String())
+	if err != nil {
+		host = addr.String()
+	}
+	location, ok := l[addr.Network()+"/"+host]
+	if !ok {
+		return types.Location{}, errors.New("ip not found in database")
+	}
+	return location, nil
+}
+
+func TestEscortNeedsLocation(t *testing.T) {
+	berlin := types.Location{Latitude: 52.5, Longitude: 13.4}
+	newYork := types.Location{Latitude: 40.7, Longitude: -74}
+	tests := []struct {
+		name       string
+		advertised string
+		locator    stubLocator
+		want       types.Location // not set when the escort is rejected
+	}{
+		{name: "connection address", advertised: "198.51.100.1:8080", locator: stubLocator{"udp/127.0.0.1": berlin, "ip/198.51.100.1": newYork}, want: berlin},
+		{name: "advertised IP", advertised: "198.51.100.1:8080", locator: stubLocator{"ip/198.51.100.1": newYork}, want: newYork},
+		{name: "advertised hostname", advertised: "localhost:8080", locator: stubLocator{"ip/127.0.0.1": newYork, "ip/::1": newYork}, want: newYork},
+		{name: "neither", advertised: "198.51.100.1:8080", locator: stubLocator{}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// The server does not report the port it bound, so it needs a free one up front
+			free, err := net.ListenPacket("udp", "127.0.0.1:0")
+			if err != nil {
+				t.Fatal(err)
+			}
+			addr := free.LocalAddr().(*net.UDPAddr)
+			free.Close()
+
+			h := stubHaven{added: make(chan types.ConnectionSRT, 1)}
+			server, err := srt.New(t.Context(), zerolog.Nop(), srt.Config{Address: "127.0.0.1", Port: addr.Port}, h, tt.locator)
+			if err != nil {
+				t.Fatal(err)
+			}
+			server.Start()
+			defer server.Close()
+
+			config := gosrt.DefaultConfig()
+			config.StreamId = srt.EscortStreamID("ingest", tt.advertised)
+			config.Passphrase = passphrase
+			conn, err := gosrt.Dial("srt", addr.String(), config)
+			if !tt.want.IsSet() {
+				if err == nil {
+					conn.Close()
+					t.Fatal("flagship accepted an escort without a location")
+				}
+				if !strings.Contains(err.Error(), "connection rejected") {
+					t.Fatalf("dial = %v, want a rejection", err)
+				}
+				if len(h.added) != 0 {
+					t.Fatal("escort without a location was added to the haven")
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer conn.Close()
+			if got := (<-h.added).GetLocation(); got != tt.want {
+				t.Fatalf("escort location = %v, want %v", got, tt.want)
+			}
+		})
 	}
 }
 

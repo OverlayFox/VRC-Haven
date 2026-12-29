@@ -26,6 +26,8 @@ type stubEscort struct {
 	cancel  context.CancelFunc
 	packets chan packet.Packet
 	reports types.ReportChannel
+
+	location types.Location
 }
 
 func newStubEscort(t *testing.T) *stubEscort {
@@ -40,7 +42,7 @@ func (s *stubEscort) GetAddr() net.Addr {
 func (s *stubEscort) GetType() types.ConnectionType { return types.ConnectionTypeEscort }
 func (s *stubEscort) GetCtx() context.Context       { return s.ctx }
 func (s *stubEscort) GetLogger() zerolog.Logger     { return zerolog.Nop() }
-func (s *stubEscort) GetLocation() types.Location   { return types.Location{} }
+func (s *stubEscort) GetLocation() types.Location   { return s.location }
 func (s *stubEscort) GetAdvertisedAddr() string     { return "203.0.113.7:8080" }
 func (s *stubEscort) GetStats() types.SRTStats      { return types.SRTStats{} }
 func (s *stubEscort) Read() chan packet.Packet      { return s.packets }
@@ -181,6 +183,70 @@ func TestPublisherCanReconnectAfterClosestEscortLookup(t *testing.T) {
 		h.Close()
 	case <-time.After(2 * time.Second):
 		t.Fatal("publisher could not reconnect")
+	}
+}
+
+// loopbackLocator only knows the loopback address, which localhost resolves to.
+type loopbackLocator struct{}
+
+func (loopbackLocator) GetLocation(addr net.Addr) (types.Location, error) {
+	if ip, ok := addr.(*net.IPAddr); !ok || !ip.IP.IsLoopback() {
+		return types.Location{}, errors.New("ip not found in database")
+	}
+	return types.Location{Latitude: 52.5, Longitude: 13.4}, nil
+}
+
+func TestGetClosestEscort(t *testing.T) {
+	const (
+		located   = "127.0.0.1"
+		hostname  = "localhost"
+		unlocated = "203.0.113.1"
+	)
+	munich := types.Location{Latitude: 48.1, Longitude: 11.6}
+	newYork := types.Location{Latitude: 40.7, Longitude: -74}
+
+	tests := []struct {
+		name          string
+		publicAddress string
+		escorts       []types.Location
+		viewer        types.Location
+		want          int // index into escorts, -1 when the flagship serves the viewer
+	}{
+		{name: "closest escort", publicAddress: located, escorts: []types.Location{newYork, munich}, viewer: munich, want: 1},
+		{name: "flagship is closest", publicAddress: located, escorts: []types.Location{newYork}, viewer: munich, want: -1},
+		{name: "flagship behind a hostname", publicAddress: hostname, escorts: []types.Location{newYork, munich}, viewer: munich, want: 1},
+		{name: "unlocated flagship without escorts", publicAddress: unlocated, viewer: munich, want: -1},
+		{name: "unlocated flagship with escorts", publicAddress: unlocated, escorts: []types.Location{newYork, munich}, viewer: munich, want: -1},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			h, err := haven.NewHaven(t.Context(), zerolog.Nop(), haven.Config{IsFlagship: true, PublicAddress: tt.publicAddress}, loopbackLocator{}, "passphrase", "ingest")
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer h.Close()
+			if err := h.AddConnection(newStubPublisher(t)); err != nil {
+				t.Fatal(err)
+			}
+
+			escorts := make([]*stubEscort, len(tt.escorts))
+			for i, location := range tt.escorts {
+				escorts[i] = newStubEscort(t)
+				escorts[i].location = location
+				defer close(escorts[i].packets)
+				if err := h.AddConnection(escorts[i]); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			var want types.ConnectionSRT
+			if tt.want >= 0 {
+				want = escorts[tt.want]
+			}
+			if got := h.GetClosestEscort(tt.viewer); got != want {
+				t.Fatalf("closest escort = %v, want %v", got, want)
+			}
+		})
 	}
 }
 
