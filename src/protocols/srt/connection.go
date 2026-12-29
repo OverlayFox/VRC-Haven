@@ -252,6 +252,18 @@ func (c *connection) close() {
 	c.logger.Info().Msg("SRT connection closed")
 }
 
+func (c *connection) redialFlagship() {
+	if c.connType != types.ConnectionTypePublishingEscort {
+		return
+	}
+	go func() {
+		err := c.server.Dial(c.GetAddr().String(), c.config.StreamId, c.haven.GetPassphrase())
+		if err != nil && !errors.Is(err, context.Canceled) {
+			c.logger.Error().Err(err).Msg("Failed to reconnect to flagship")
+		}
+	}()
+}
+
 func (c *connection) read() (chan packet.Packet, chan error) {
 	pktCh := make(chan packet.Packet, 200)
 	errCh := make(chan error, 1)
@@ -259,17 +271,8 @@ func (c *connection) read() (chan packet.Packet, chan error) {
 	c.wg.Go(func() {
 		defer close(pktCh)
 		defer close(errCh)
-		if c.connType == types.ConnectionTypePublishingEscort {
-			// Deferred, so the escort also reconnects when it closed the connection itself
-			defer func() {
-				go func() {
-					err := c.server.Dial(c.GetAddr().String(), c.config.StreamId, c.haven.GetPassphrase())
-					if err != nil && !errors.Is(err, context.Canceled) {
-						c.logger.Error().Err(err).Msg("Failed to reconnect to flagship")
-					}
-				}()
-			}()
-		}
+		// Deferred, so the escort also reconnects when it closed the connection itself
+		defer c.redialFlagship()
 		waitLogger := types.NewDropLogger(c.logger)
 
 		for {
