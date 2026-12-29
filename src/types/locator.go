@@ -1,6 +1,7 @@
 package types
 
 import (
+	"context"
 	"fmt"
 	"net"
 
@@ -35,4 +36,22 @@ func (l Location) IsSet() bool {
 
 type Locator interface {
 	GetLocation(addr net.Addr) (Location, error)
+}
+
+// LocateHost returns the location of an IP address or hostname.
+func LocateHost(ctx context.Context, locator Locator, host string) (Location, error) {
+	ips, err := net.DefaultResolver.LookupIPAddr(ctx, host)
+	if err != nil {
+		return Location{}, fmt.Errorf("failed to resolve host: %w", err)
+	}
+
+	// The geo database may only know one of a hostname's IPv4 and IPv6 addresses
+	var location Location
+	for i := range ips {
+		location, err = locator.GetLocation(&ips[i])
+		if err == nil {
+			return location, nil
+		}
+	}
+	return Location{}, err
 }

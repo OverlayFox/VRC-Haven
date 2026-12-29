@@ -7,7 +7,6 @@ package e2e_test
 import (
 	"bytes"
 	"context"
-	"errors"
 	"fmt"
 	"io"
 	"maps"
@@ -42,13 +41,11 @@ const (
 	playlistReadyTimeout = 45 * time.Second
 )
 
-var errNoGeoDatabase = errors.New("no geo database in e2e tests")
-
-// stubLocator never finds a location, so connections are served locally like a loopback client of a real flagship.
+// stubLocator locates every connection, since the flagship rejects escorts without a location. The haven has no location itself, so viewers are still served locally.
 type stubLocator struct{}
 
 func (stubLocator) GetLocation(net.Addr) (types.Location, error) {
-	return types.Location{}, errNoGeoDatabase
+	return types.Location{Latitude: 52.5, Longitude: 13.4}, nil
 }
 
 // syncBuffer collects the server's logs, they are only printed when a test fails.

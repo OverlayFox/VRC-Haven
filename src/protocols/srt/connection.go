@@ -40,6 +40,9 @@ type connection struct {
 	writeFailingSince time.Time
 	writeDrops        uint64
 
+	// readMtx keeps Read from adding to wg once close waits on it
+	readMtx sync.Mutex
+
 	wg     sync.WaitGroup
 	ctx    context.Context
 	cancel context.CancelFunc
@@ -85,20 +88,28 @@ func NewConnectionFromRequest(upstreamCtx context.Context, logger zerolog.Logger
 		return nil, err
 	}
 
-	c.location, err = locator.GetLocation(connReq.RemoteAddr())
-	if err != nil {
-		c.logger.Error().Err(err).Msg("failed to get location for new connection")
-		c.location = types.Location{}
-	}
 	c.connType = streamID.connectionType
+	c.location, err = locator.GetLocation(connReq.RemoteAddr())
 
 	if c.connType == types.ConnectionTypeEscort {
-		c.advertisedAddr, err = resolveAdvertisedAddr(streamID.advertisedAddr, connReq.RemoteAddr())
-		if err != nil {
+		var addrErr error
+		c.advertisedAddr, addrErr = resolveAdvertisedAddr(streamID.advertisedAddr, connReq.RemoteAddr())
+		if addrErr != nil {
 			connReq.Reject(goSrt.REJ_ROGUE)
-			return nil, err
+			return nil, addrErr
 		}
 		c.logger = c.logger.With().Str("hls_addr", c.advertisedAddr).Logger()
+
+		// An escort on a private network has no locatable connection address
+		if err != nil {
+			c.location, err = locateAdvertisedAddr(upstreamCtx, locator, c.advertisedAddr)
+		}
+		if err != nil {
+			connReq.Reject(goSrt.REJ_ROGUE)
+			return nil, fmt.Errorf("escort's connection and advertised address have no known location: %w", err)
+		}
+	} else if err != nil {
+		c.logger.Error().Err(err).Msg("failed to get location for new connection")
 	}
 	c.writeDropLogger = types.NewDropLogger(c.logger)
 
@@ -211,6 +222,16 @@ func (c *connection) WritePacket(pkt packet.Packet) error {
 }
 
 func (c *connection) Read() chan packet.Packet {
+	c.readMtx.Lock()
+	defer c.readMtx.Unlock()
+	if c.ctx.Err() != nil {
+		// No reader starts that could reconnect when it ends
+		c.redialFlagship()
+		pktCh := make(chan packet.Packet)
+		close(pktCh)
+		return pktCh
+	}
+
 	pktCh, errCh := c.read()
 	c.wg.Go(func() {
 		for {
@@ -247,9 +268,23 @@ func (c *connection) close() {
 	if err != nil {
 		c.logger.Error().Err(err).Msg("Failed to close SRT connection")
 	}
+	c.readMtx.Lock()
+	defer c.readMtx.Unlock()
 	c.wg.Wait()
 
 	c.logger.Info().Msg("SRT connection closed")
+}
+
+func (c *connection) redialFlagship() {
+	if c.connType != types.ConnectionTypePublishingEscort {
+		return
+	}
+	go func() {
+		err := c.server.Dial(c.GetAddr().String(), c.config.StreamId, c.haven.GetPassphrase())
+		if err != nil && !errors.Is(err, context.Canceled) {
+			c.logger.Error().Err(err).Msg("Failed to reconnect to flagship")
+		}
+	}()
 }
 
 func (c *connection) read() (chan packet.Packet, chan error) {
@@ -259,17 +294,8 @@ func (c *connection) read() (chan packet.Packet, chan error) {
 	c.wg.Go(func() {
 		defer close(pktCh)
 		defer close(errCh)
-		if c.connType == types.ConnectionTypePublishingEscort {
-			// Deferred, so the escort also reconnects when it closed the connection itself
-			defer func() {
-				go func() {
-					err := c.server.Dial(c.GetAddr().String(), c.config.StreamId, c.haven.GetPassphrase())
-					if err != nil && !errors.Is(err, context.Canceled) {
-						c.logger.Error().Err(err).Msg("Failed to reconnect to flagship")
-					}
-				}()
-			}()
-		}
+		// Deferred, so the escort also reconnects when it closed the connection itself
+		defer c.redialFlagship()
 		waitLogger := types.NewDropLogger(c.logger)
 
 		for {
