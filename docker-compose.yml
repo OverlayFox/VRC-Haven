@@ -19,6 +19,7 @@ services:
       GEO_ACCOUNT_ID: "123456" # change me
       GEO_LICENSE_KEY: your-license-key # change me
 
+      DASHBOARD_ADDRESS: 0.0.0.0 # needed for the published port to reach the dashboard
       # Optional, the dashboard stays off while these are empty
       DASHBOARD_USERNAME: ""
       DASHBOARD_PASSWORD: ""
@@ -45,6 +46,7 @@ services:
       # The flagship's IP address or domain name
       HAVEN_FLAGSHIP_ADDRESS: flagship-ip # change me
 
+      DASHBOARD_ADDRESS: 0.0.0.0 # needed for the published port to reach the dashboard
       # Optional, the dashboard stays off while these are empty
       DASHBOARD_USERNAME: ""
       DASHBOARD_PASSWORD: ""

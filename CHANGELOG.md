@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- [#111](https://github.com/OverlayFox/VRC-Haven/issues/111) - the dashboard now listens on `127.0.0.1` by default, as `.env.example` says. Set `DASHBOARD_ADDRESS=0.0.0.0` to reach it from other machines.
+
 ## [v0.2.0] - 2026-12-30
 
 ### Added
