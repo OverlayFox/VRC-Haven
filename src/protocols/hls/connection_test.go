@@ -1,11 +1,14 @@
 package hls_test
 
 import (
+	"bytes"
 	"context"
+	"strings"
 	"testing"
 	"testing/synctest"
 	"time"
 
+	"github.com/rs/zerolog"
 	"github.com/yapingcat/gomedia/go-codec"
 
 	"github.com/OverlayFox/VRC-Haven/src/buffer"
@@ -160,4 +163,33 @@ func TestInterleaveStops(t *testing.T) {
 			})
 		})
 	}
+}
+
+func TestMonitorStallWarningAfterReconnect(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		stream := hls.NewLiveStream()
+		stream.BeginFeed()
+		stream.AddSegment(time.Second)
+		stream.EndFeed()
+
+		var logs bytes.Buffer
+		conn := hls.NewConnection(t.Context(), zerolog.New(&logs), stream)
+		defer conn.Close()
+		conn.StartMonitor()
+
+		stallWarnings := func() int {
+			time.Sleep(30 * time.Second)
+			synctest.Wait()
+			return strings.Count(logs.String(), "HLS playlist stopped advancing")
+		}
+
+		if n := stallWarnings(); n != 0 {
+			t.Errorf("logged %d stall warnings before the first segment, want 0", n)
+		}
+		logs.Reset()
+		conn.FinishSegment(time.Second)
+		if n := stallWarnings(); n != 1 {
+			t.Errorf("logged %d stall warnings after segments stopped, want 1", n)
+		}
+	})
 }
