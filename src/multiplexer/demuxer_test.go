@@ -189,6 +189,47 @@ func TestDemuxerWaitsWhileOutputIsFull(t *testing.T) {
 	}
 }
 
+func TestDemuxerDropsPacketsWhenItFallsBehind(t *testing.T) {
+	const (
+		maxBacklog = 2 << 20
+		amount     = 15_000
+	)
+	synctest.Test(t, func(t *testing.T) {
+		w := newTSWriter(t)
+		pktChan, frames, _ := startDemuxer(t, 1, false)
+
+		sendTS(pktChan, w.tables())
+		sentBytes := make([]int, 1, amount+1) // total after each frame, the muxer repeats the tables in between
+		for i := range int64(amount) {
+			data := w.audio(9000 * (i + 1))
+			sentBytes = append(sentBytes, sentBytes[i]+len(data))
+			sendTS(pktChan, data)
+		}
+		synctest.Wait()
+
+		received := 0
+		for len(frames) > 0 {
+			if pts := (<-frames).Header().Pts; pts > amount*100*time.Millisecond {
+				t.Fatal("a packet was accepted before half the backlog was read")
+			}
+			received++
+			if received == 100 {
+				sendTS(pktChan, w.audio(9000*(amount+1)))
+			}
+			synctest.Wait()
+		}
+		// The demuxer itself holds a few more packets than the backlog
+		if backlog := sentBytes[received]; backlog < maxBacklog-1000 || backlog > maxBacklog+20_000 {
+			t.Fatalf("got a backlog of %d of %d bytes, want about %d", backlog, sentBytes[amount], maxBacklog)
+		}
+
+		sendTS(pktChan, w.audio(9000*(amount+2)))
+		if want := (amount + 2) * 100 * time.Millisecond; nextFrame(t, frames).Header().Pts != want {
+			t.Fatalf("the demuxer did not recover with a frame at %s", want)
+		}
+	})
+}
+
 func TestDemuxerGivesUpWithoutUsableData(t *testing.T) {
 	tests := map[string]struct {
 		send func(w *tsWriter, second int) []byte

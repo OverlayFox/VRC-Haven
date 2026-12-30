@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- [#136](https://github.com/OverlayFox/VRC-Haven/issues/136) - limited the demuxer's input buffer to 2 MiB, SRT packets are now dropped and logged when the host can't keep up.
+
 ## [v0.2.0] - 2026-12-30
 
 ### Added

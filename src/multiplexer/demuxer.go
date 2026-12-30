@@ -44,11 +44,14 @@ type MpegTsDemuxer struct {
 	logger zerolog.Logger
 	// sampledLogger is for damaged data, which can repeat on every packet
 	sampledLogger zerolog.Logger
+	droppedLogger zerolog.Logger
 	settings      Settings
 
 	astDemux  *astits.Demuxer
 	aacFrames *AACFrameSplitter
 	buffer    *syncBuffer
+
+	droppedPackets uint64
 
 	prevPts int64
 	prevDts int64
@@ -69,6 +72,7 @@ func NewMpegTsDemuxer(upstreamCtx context.Context, logger zerolog.Logger, settin
 	demux := &MpegTsDemuxer{
 		logger:        logger,
 		sampledLogger: types.NewSampledLogger(logger),
+		droppedLogger: types.NewDropLogger(logger),
 		settings:      settings,
 
 		buffer:    NewSyncBuffer(settings.InputBufferCap),
@@ -103,7 +107,7 @@ func checkTSPackets(raw []byte) error {
 	return nil
 }
 
-// write drops damaged packets and only returns an error once the buffer is closed.
+// write drops damaged packets and packets that no longer fit into the buffer. It only returns an error once the buffer is closed.
 func (d *MpegTsDemuxer) write(pkt packet.Packet) error {
 	defer pkt.Decommission()
 
@@ -112,7 +116,13 @@ func (d *MpegTsDemuxer) write(pkt packet.Packet) error {
 		d.sampledLogger.Warn().Err(err).Msg("Dropped damaged SRT packet")
 		return nil
 	}
-	if err := d.buffer.write(raw); err != nil {
+	err := d.buffer.write(raw)
+	if errors.Is(err, errSyncBufferFull) {
+		d.droppedPackets++
+		d.droppedLogger.Warn().Uint64("dropped_total", d.droppedPackets).Msg("Demuxer can't keep up, dropping SRT packet")
+		return nil
+	}
+	if err != nil {
 		return fmt.Errorf("buffer write failed: %w", err)
 	}
 	return nil

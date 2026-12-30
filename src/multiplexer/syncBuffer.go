@@ -2,15 +2,23 @@ package multiplexer
 
 import (
 	"bytes"
+	"errors"
 	"io"
 	"sync"
 )
+
+// maxSyncBufferSize is about two seconds of an 8 Mbps stream.
+const maxSyncBufferSize = 2 << 20
+
+var errSyncBufferFull = errors.New("sync buffer full")
 
 type syncBuffer struct {
 	buf  *bytes.Buffer
 	mu   sync.Mutex
 	cond *sync.Cond
 	err  error
+	// full stays set until half the buffer is read, one long gap damages fewer keyframes than many short ones
+	full bool
 }
 
 func NewSyncBuffer(amountOfTSPackets int) *syncBuffer {
@@ -45,6 +53,14 @@ func (rb *syncBuffer) write(data []byte) error {
 
 	if rb.err != nil {
 		return rb.err
+	}
+
+	if rb.full && rb.buf.Len() > maxSyncBufferSize/2 {
+		return errSyncBufferFull
+	}
+	rb.full = rb.buf.Len()+len(data) > maxSyncBufferSize
+	if rb.full {
+		return errSyncBufferFull
 	}
 
 	_, err := rb.buf.Write(data)
