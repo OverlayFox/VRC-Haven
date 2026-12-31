@@ -72,7 +72,6 @@ func New(upstreamCtx context.Context, logger zerolog.Logger, config Config, have
 		cancel: cancel,
 	}
 	s.httpServer = &http.Server{
-		Addr:        addr,
 		Handler:     s,
 		ReadTimeout: 10 * time.Second,
 		IdleTimeout: 60 * time.Second,
