@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- [#94](https://github.com/OverlayFox/VRC-Haven/issues/94) - `EXT-X-MEDIA-SEQUENCE` and `EXT-X-DISCONTINUITY-SEQUENCE` no longer go backwards when a longer segment raises the target duration.
+
 ## [v0.2.0] - 2026-12-30
 
 ### Added

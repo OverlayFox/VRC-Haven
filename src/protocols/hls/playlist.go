@@ -88,7 +88,8 @@ func (p *livePlaylist) addSegment(duration time.Duration, data []byte) uint64 {
 		p.targetDuration = td
 	}
 
-	p.listed = p.listedCount()
+	// Adding one segment can grow the window by at most one without pulling older segments back in
+	p.listed = min(p.listedCount(), p.listed+1)
 	if excess := len(p.segments) - 2*p.listed; excess > 0 {
 		p.droppedDiscontinuities += countDiscontinuities(p.segments[:excess])
 		clear(p.segments[:excess])
