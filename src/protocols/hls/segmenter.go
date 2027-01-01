@@ -2,6 +2,7 @@ package hls
 
 import (
 	"bytes"
+	"io"
 	"time"
 
 	"github.com/rs/zerolog"
@@ -13,6 +14,7 @@ const (
 	segmentMinDuration   = 1 * time.Second
 	segmentCutTolerance  = 100 * time.Millisecond
 	longSegmentWarning   = 3 * time.Second
+	maxSegmentOpenTime   = 5 * time.Second
 	timestampJumpWarning = 1 * time.Second
 	avOffsetWarning      = 500 * time.Millisecond
 )
@@ -66,7 +68,9 @@ type segmenter struct {
 
 	current      *bytes.Buffer
 	segmentStart time.Duration
-	started      bool
+	// openedAt is real time instead of stream time, because damaged timestamps must not keep a segment open
+	openedAt time.Time
+	started  bool
 
 	warnedLongSegment bool
 
@@ -97,6 +101,7 @@ func (s *segmenter) startSegment(pts time.Duration) {
 	s.current = &bytes.Buffer{}
 	s.mux.setOutput(s.current)
 	s.segmentStart = pts
+	s.openedAt = time.Now()
 	s.started = true
 	s.stats = segmentStats{}
 }
@@ -124,6 +129,28 @@ func (s *segmenter) finishSegment(endPTS time.Duration) {
 	}
 }
 
+// dropOverdueSegment frees a segment that no keyframe ended in time, the next keyframe starts a new one.
+func (s *segmenter) dropOverdueSegment(now time.Time) {
+	openFor := now.Sub(s.openedAt)
+	if !s.started || openFor < maxSegmentOpenTime {
+		return
+	}
+	event := s.logger.Warn().
+		Dur("open_for", openFor).
+		Int("bytes", s.current.Len()).
+		Int("video_frames", s.stats.videoFrames).
+		Int("audio_frames", s.stats.audioFrames)
+	durSince(event, "since_last_keyframe", now, s.health.lastKeyFrameAt).
+		Msg("No keyframe ended the HLS segment in time, dropped it and waiting for the next keyframe")
+
+	s.current = nil
+	s.mux.setOutput(io.Discard)
+	s.started = false
+	s.droppedVideo = 0
+	s.droppedAudio = 0
+	s.stream.markDiscontinuity()
+}
+
 func (s *segmenter) onVideoFrame(nalus [][]byte, frame types.Frame, ptsTicks, dtsTicks int64) error {
 	pts := frame.Header().Pts
 	dts := frame.Header().Dts
@@ -141,6 +168,11 @@ func (s *segmenter) onVideoFrame(nalus [][]byte, frame types.Frame, ptsTicks, dt
 		s.health.lastKeyFrameAt = now
 	}
 
+	endsSegment := keyFrame && pts-s.segmentStart >= segmentMinDuration-segmentCutTolerance
+	if !endsSegment {
+		s.dropOverdueSegment(now)
+	}
+
 	if !s.started {
 		// Every segment must start with an IDR, many players cannot start decoding otherwise
 		if !keyFrame {
@@ -151,9 +183,9 @@ func (s *segmenter) onVideoFrame(nalus [][]byte, frame types.Frame, ptsTicks, dt
 			Int("dropped_video_frames", s.droppedVideo).
 			Int("dropped_audio_frames", s.droppedAudio).
 			Dur("first_pts", pts).
-			Msg("First keyframe received, HLS segmenting started")
+			Msg("Keyframe received, HLS segmenting started")
 		s.startSegment(pts)
-	} else if keyFrame && pts-s.segmentStart >= segmentMinDuration-segmentCutTolerance {
+	} else if endsSegment {
 		s.finishSegment(pts)
 		s.startSegment(pts)
 	}
@@ -169,8 +201,10 @@ func (s *segmenter) onVideoFrame(nalus [][]byte, frame types.Frame, ptsTicks, dt
 func (s *segmenter) onAudioFrame(adts []byte, frame types.Frame, ptsTicks int64) error {
 	pts := frame.Header().Pts
 	s.audioPTS.check(s.sampledLogger, pts)
-	s.health.lastAudioAt = time.Now()
+	now := time.Now()
+	s.health.lastAudioAt = now
 	s.health.audioFrames++
+	s.dropOverdueSegment(now)
 
 	if !s.started {
 		// Audio arrived before the first video keyframe opened a segment drop it rather than buffer indefinitely

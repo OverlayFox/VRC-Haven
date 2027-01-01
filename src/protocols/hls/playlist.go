@@ -100,7 +100,7 @@ func (p *livePlaylist) addSegment(duration time.Duration, data []byte) uint64 {
 	return seg.seq
 }
 
-// markDiscontinuity flags the next segment as the start of a new publisher's media.
+// markDiscontinuity flags that the next segment does not continue the last one, after a new publisher or a dropped segment.
 func (p *livePlaylist) markDiscontinuity() bool {
 	if len(p.segments) == 0 {
 		return false

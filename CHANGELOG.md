@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - [#107](https://github.com/OverlayFox/VRC-Haven/issues/107) - "HLS playlist stopped advancing" is no longer logged every second after a publisher reconnects.
 - [#111](https://github.com/OverlayFox/VRC-Haven/issues/111) - the dashboard now listens on `127.0.0.1` by default, as `.env.example` says. Set `DASHBOARD_ADDRESS=0.0.0.0` to reach it from other machines.
 - [#136](https://github.com/OverlayFox/VRC-Haven/issues/136) - limited the demuxer's input buffer to 2 MiB, SRT packets are now dropped and logged when the host can't keep up.
+- [#157](https://github.com/OverlayFox/VRC-Haven/issues/157) - an HLS segment that no keyframe ends within 5 seconds is now dropped and logged instead of growing in RAM.
 
 ## [v0.2.0] - 2026-12-30
 

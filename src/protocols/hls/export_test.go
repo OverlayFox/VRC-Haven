@@ -5,6 +5,8 @@ import (
 	"time"
 
 	"github.com/rs/zerolog"
+
+	"github.com/OverlayFox/VRC-Haven/src/types"
 )
 
 const (
@@ -12,6 +14,7 @@ const (
 	EndedPlaylistRetention  = endedPlaylistRetention
 	PlaylistMinSegments     = playlistMinSegments
 	TrackStallTimeout       = trackStallTimeout
+	MaxSegmentOpenTime      = maxSegmentOpenTime
 )
 
 var (
@@ -48,6 +51,17 @@ func (p *LivePlaylist) Filename(seq uint64) string {
 
 func (p *LivePlaylist) OldestSeq() uint64 {
 	return p.segments[0].seq
+}
+
+// DiscontinuitySegments returns the data of every retained segment that follows a discontinuity.
+func (p *LivePlaylist) DiscontinuitySegments() [][]byte {
+	var data [][]byte
+	for _, seg := range p.segments {
+		if seg.discontinuity {
+			data = append(data, seg.data)
+		}
+	}
+	return data
 }
 
 func (s *Server) Stream() *LiveStream {
@@ -108,4 +122,22 @@ func (c *Connection) FinishSegment(duration time.Duration) {
 	defer c.mtx.Unlock()
 	c.seg.current = &bytes.Buffer{}
 	c.seg.finishSegment(c.seg.segmentStart + duration)
+}
+
+// StartSegmenter primes the muxer without parameter sets, frames come from WriteFrame.
+func (c *Connection) StartSegmenter() error {
+	return c.primeMuxer(nil, nil)
+}
+
+func (c *Connection) WriteFrame(frame types.Frame) {
+	c.writeFrame(frame)
+}
+
+func (c *Connection) OpenSegmentBytes() int {
+	c.mtx.RLock()
+	defer c.mtx.RUnlock()
+	if c.seg.current == nil {
+		return 0
+	}
+	return c.seg.current.Len()
 }

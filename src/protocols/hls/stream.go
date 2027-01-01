@@ -73,6 +73,13 @@ func (s *liveStream) endFeed() {
 	}
 }
 
+func (s *liveStream) markDiscontinuity() {
+	s.mtx.Lock()
+	defer s.mtx.Unlock()
+
+	s.playlist.markDiscontinuity()
+}
+
 // addSegment appends a finished segment and returns the sequence it was given.
 func (s *liveStream) addSegment(duration time.Duration, data []byte) uint64 {
 	s.mtx.Lock()
