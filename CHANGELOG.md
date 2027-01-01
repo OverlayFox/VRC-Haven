@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - [#75](https://github.com/OverlayFox/VRC-Haven/issues/75) - the flagship now disconnects a publisher that sends anything other than H.264 and AAC, or a keyframe interval longer than 1s for 5 seconds, and logs the reason.
 - [#75](https://github.com/OverlayFox/VRC-Haven/issues/75) - after such a disconnect, a connection attempt within 5 seconds is rejected once with SRT code 1415 (unsupported media).
 - [#75](https://github.com/OverlayFox/VRC-Haven/issues/75) - the dashboard now shows why a stream was disconnected, until a stream has run for 15 seconds without a problem.
+- [#168](https://github.com/OverlayFox/VRC-Haven/issues/168) - added a test coverage badge to the README and `make coverage`.
 
 ### Changed
 

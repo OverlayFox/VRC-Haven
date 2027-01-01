@@ -21,6 +21,12 @@ test:
 	@echo "==> Running tests with race detector..."
 	go test -race -v ./...
 
+.PHONY: coverage
+coverage:
+	@echo "==> Measuring test coverage..."
+	go test -race -coverprofile=coverage.out ./...
+	@go tool cover -func=coverage.out | tail -n 1
+
 .PHONY: e2e
 e2e:
 	@echo "==> Running end-to-end HLS tests..."

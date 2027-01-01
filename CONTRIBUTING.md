@@ -14,6 +14,7 @@ You need the Go version from [`go.mod`](go.mod) and `make`. `make install-dev` i
 | --------------- | ------------------------------------- |
 | `make build`    | Builds everything                     |
 | `make test`     | Runs the tests with the race detector |
+| `make coverage` | Shows the test coverage in percent    |
 | `make e2e`      | Runs the end-to-end HLS tests         |
 | `make lint`     | Runs the linter                       |
 | `make lint-fix` | Runs the linter and fixes what it can |
