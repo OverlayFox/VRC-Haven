@@ -30,6 +30,8 @@ The [development guide](docs/development.md) covers logging, live state and prof
 
 ## Opening a pull request
 
+- Open it as a draft. Click "Ready for review" when you are done, which starts the e2e tests and CodeQL. The e2e tests have to pass before the PR can be merged.
+- If you push again after that, convert the PR back to a draft and click "Ready for review" once more, because the e2e tests have to pass on the latest commit.
 - Update [`CHANGELOG.md`](CHANGELOG.md) under `[Unreleased]` with a short line about what changed. Start it with a link to the issue if there is one.
 - Link the issue that a bug fix closes (`Fixes #123`).
 - Make sure `make test` and `make lint` pass.

@@ -44,7 +44,7 @@ match($0, /"command" *: *"([^"\\]|\\.)*"/) {
 }
 END { exit !found }' || exit 0
 
-# Same pattern as the check-ai-signature job in .github/workflows/go.yml.
+# Same pattern as the check-changelog job in .github/workflows/go.yml.
 pattern='co-authored-by:.{0,60}(claude|anthropic|copilot|openai|chatgpt|gemini|cursor)|generated (with|by) .{0,30}(claude|copilot|chatgpt|gemini|cursor)'
 if printf '%s' "$input" | grep -qiE "$pattern"; then
 	echo "Remove the AI attribution. Commits and PRs here carry only the human author, who owns the change (see CONTRIBUTING.md)." >&2
