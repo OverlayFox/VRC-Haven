@@ -68,7 +68,7 @@ type segmenter struct {
 
 	current      *bytes.Buffer
 	segmentStart time.Duration
-	// openedAt uses the wall clock, because damaged timestamps must not keep a segment open
+	// openedAt is real time instead of stream time, because damaged timestamps must not keep a segment open
 	openedAt time.Time
 	started  bool
 
