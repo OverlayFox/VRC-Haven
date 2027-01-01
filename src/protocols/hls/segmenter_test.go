@@ -53,7 +53,7 @@ func checkDiscontinuities(t *testing.T, playlist *hls.LivePlaylist, want int) {
 func TestOverdueSegmentIsDropped(t *testing.T) {
 	const (
 		frameRate = 10
-		seconds   = 25
+		seconds   = 25 // short enough that the segment after a drop is still in memory at the end
 	)
 	everySecond := func(i int) bool { return i%frameRate == 0 }
 	from10sTo22s := func(i int) bool { return i > 10*frameRate && i < 22*frameRate }
