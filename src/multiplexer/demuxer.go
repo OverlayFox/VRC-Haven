@@ -34,6 +34,11 @@ var (
 
 var ErrUnsupportedCodec = errors.New("unsupported codec, set the encoder to H.264 video and AAC audio")
 
+// IsEncoderSettingsError reports whether the publisher has to change its encoder settings before it can stream.
+func IsEncoderSettingsError(err error) bool {
+	return errors.Is(err, ErrUnsupportedCodec) || errors.Is(err, ErrKeyframeInterval)
+}
+
 type Settings struct {
 	InputBufferCap  int
 	OutputBufferCap int
@@ -187,7 +192,7 @@ func (d *MpegTsDemuxer) StartDemuxer(pktChan chan packet.Packet) (chan types.Fra
 					d.logger.Debug().Err(err).Msg("Demuxer stopped")
 					return
 				}
-				if errors.Is(err, ErrUnsupportedCodec) || errors.Is(err, ErrKeyframeInterval) {
+				if IsEncoderSettingsError(err) {
 					buf.setError(err)
 					errChan <- err
 					return

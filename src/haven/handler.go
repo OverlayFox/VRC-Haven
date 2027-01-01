@@ -29,6 +29,8 @@ type Haven struct {
 	escorts   []types.ConnectionSRT             // escorts are nodes that relay the publisher's stream to viewers
 	viewers   map[net.Addr]types.ConnectionRTSP // viewers are connections that only consume the stream
 
+	rejection publisherRejection
+
 	publisherMtx sync.RWMutex
 	escortMtx    sync.RWMutex
 	viewersMtx   sync.RWMutex
@@ -89,6 +91,10 @@ func (h *Haven) GetPublisher() (types.ConnectionSRT, error) {
 		return nil, types.ErrPublisherNotFound
 	}
 	return h.publisher, nil
+}
+
+func (h *Haven) PublisherRejection(peerSocketID uint32) error {
+	return h.rejection.check(peerSocketID)
 }
 
 func (h *Haven) GetClosestEscort(location types.Location) types.ConnectionSRT {
@@ -384,6 +390,9 @@ func (h *Haven) demuxerToBufferWrite(pipeline *sync.WaitGroup, publisher types.C
 					select {
 					case err := <-demuxerErrCh:
 						h.logger.Error().Err(err).Msg("Demuxer error, disconnecting publisher")
+						if multiplexer.IsEncoderSettingsError(err) {
+							h.rejection.set(err)
+						}
 					default:
 					}
 					return

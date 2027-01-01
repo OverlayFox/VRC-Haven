@@ -4,6 +4,8 @@ type Haven interface {
 	GetStreamID() string
 	GetPassphrase() string
 	GetPublisher() (ConnectionSRT, error)
+	// PublisherRejection returns why a connecting publisher must be rejected, or nil. Only one socket is rejected per disconnect, the next one gets through.
+	PublisherRejection(peerSocketID uint32) error
 
 	AddConnection(Connection) error
 

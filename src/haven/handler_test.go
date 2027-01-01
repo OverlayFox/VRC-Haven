@@ -345,6 +345,9 @@ func TestPublisherWithoutUsableDataIsDisconnected(t *testing.T) {
 				if !strings.Contains(logs.String(), multiplexer.ErrNoUsableVideo.Error()) {
 					t.Fatalf("the reason for the disconnect is not logged:\n%s", logs.String())
 				}
+				if err := h.PublisherRejection(1); err != nil {
+					t.Fatalf("missing data is not an encoder setting, but the next publisher is rejected: %v", err)
+				}
 				return
 			}
 		}
@@ -417,6 +420,14 @@ func TestPublisherWithUnsupportedCodecIsDisconnected(t *testing.T) {
 		}
 		if got := logs.String(); !strings.Contains(got, `"level":"error"`) || !strings.Contains(got, multiplexer.ErrUnsupportedCodec.Error()) {
 			t.Fatalf("the reason for the disconnect is not logged as an error:\n%s", got)
+		}
+		for range 2 { // the second time is a resent handshake
+			if err := h.PublisherRejection(1); !errors.Is(err, multiplexer.ErrUnsupportedCodec) {
+				t.Fatalf("rejection for the next publisher = %v, want %v", err, multiplexer.ErrUnsupportedCodec)
+			}
+		}
+		if err := h.PublisherRejection(2); err != nil {
+			t.Fatalf("the publisher after that is rejected too: %v", err)
 		}
 	})
 }
