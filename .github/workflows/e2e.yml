@@ -4,11 +4,19 @@ name: "e2e Player Tests"
 on:
   push:
     branches: ["main"]
+  # Only runs when a draft is marked as ready. Don't filter with "if" on the jobs instead,
+  # a skipped job counts as passed and would let the PR merge without these tests.
   pull_request:
     branches: ["main"]
+    types: [ready_for_review]
 
 permissions:
   contents: read
+
+concurrency:
+  # The run ID is unique, so runs outside of PRs never cancel each other
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 
 jobs:
   e2e-linux:

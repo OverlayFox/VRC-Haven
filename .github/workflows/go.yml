@@ -9,30 +9,30 @@ on:
 permissions:
   contents: read
 
-jobs:
-  check-changelog:
-    runs-on: ubuntu-latest
-    if: github.ref != 'refs/heads/main' && github.event.pull_request.user.login != 'dependabot[bot]'
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - name: Check if CHANGELOG.md was updated
-        run: |
-          git fetch origin main
-          if ! git diff --name-only origin/main HEAD | grep -q '^CHANGELOG.md$'; then
-            echo "CHANGELOG.md was not updated compared to main. Please update the changelog."
-            exit 1
-          fi
+concurrency:
+  # The run ID is unique, so runs outside of PRs never cancel each other
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 
-  check-ai-signature:
+jobs:
+  # The branch ruleset requires this job by name
+  check-changelog:
     runs-on: ubuntu-latest
     if: github.event_name == 'pull_request'
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+      - name: Check if CHANGELOG.md was updated
+        if: github.event.pull_request.user.login != 'dependabot[bot]'
+        run: |
+          git fetch origin main
+          if ! git diff --name-only origin/main HEAD | grep -q '^CHANGELOG.md$'; then
+            echo "CHANGELOG.md was not updated compared to main. Please update the changelog."
+            exit 1
+          fi
       - name: Reject AI attribution in commits and the PR description
+        if: ${{ !cancelled() }}
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
