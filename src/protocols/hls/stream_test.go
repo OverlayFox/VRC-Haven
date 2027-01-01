@@ -125,6 +125,9 @@ func TestPlaylistMediaSequenceNeverDecreases(t *testing.T) {
 	for range 12 {
 		step(time.Second)
 	}
+	if listed := strings.Count(p.Rendered(), "#EXTINF:"); listed != 20 {
+		t.Errorf("window grew to %d segments after 4s segment, want 20:\n%s", listed, p.Rendered())
+	}
 }
 
 func TestStreamEndsWhenPublisherDoesNotReconnect(t *testing.T) {
