@@ -66,7 +66,7 @@ VRC-Haven disconnects OBS and logs the reason as an error if:
 - the keyframe interval is longer than 1 second for 5 seconds
 - video or audio is missing for 5 seconds
 
-OBS only shows that it was disconnected, so look for the reason in the flagship's log or on its [dashboard](#dashboard). After a wrong codec or keyframe interval, the next connection attempt is also rejected once with SRT code 1415 (unsupported media). The attempt after that is let through and checked again. If you add an SRT `latency` to the URL, keep it well below 5 seconds, because it delays the start of your stream. <br>
+OBS only shows that it was disconnected, so look for the reason in the flagship's log or on its [dashboard](#dashboard). After a wrong codec or keyframe interval, the next connection attempt is also rejected once with SRT code 1415 (unsupported media), unless it comes more than 5 seconds later. The attempt after that is let through and checked again. If you add an SRT `latency` to the URL, keep it well below 5 seconds, because it delays the start of your stream. <br>
 You can freely choose your bitrate and resolution. <br>
 Just remember your viewers need to download and decode the data and if their internet/PC isn't good enough, their stream might stall and stutter.
 
