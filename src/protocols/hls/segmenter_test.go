@@ -15,10 +15,45 @@ import (
 	"github.com/OverlayFox/VRC-Haven/src/types"
 )
 
+// checkSegmentStart fails unless the segment starts with PAT, PMT and a keyframe, which players need to start decoding.
+func checkSegmentStart(t *testing.T, data []byte) {
+	t.Helper()
+
+	const packetSize = 188
+	if len(data) < 3*packetSize {
+		t.Fatalf("segment has only %d bytes", len(data))
+	}
+	for i, want := range []uint16{0, 0x1000, 0x100} { // PAT, PMT, video
+		pkt := data[i*packetSize:]
+		if pid := uint16(pkt[1]&0x1F)<<8 | uint16(pkt[2]); pkt[0] != 0x47 || pid != want {
+			t.Errorf("packet %d has PID 0x%X, want 0x%X", i, pid, want)
+		}
+	}
+	if !bytes.Contains(data[2*packetSize:3*packetSize], []byte{0, 0, 0, 1, 0x65}) {
+		t.Error("the first video packet has no keyframe")
+	}
+}
+
+func checkDiscontinuities(t *testing.T, playlist *hls.LivePlaylist, want int) {
+	t.Helper()
+
+	segments := playlist.DiscontinuitySegments()
+	if len(segments) != want {
+		t.Errorf("%d segments follow a discontinuity, want %d", len(segments), want)
+	}
+	for _, data := range segments {
+		checkSegmentStart(t, data)
+	}
+	rendered := playlist.Rendered()
+	if got := strings.Count(rendered, "#EXT-X-DISCONTINUITY\n") + strings.Count(rendered, "#EXT-X-DISCONTINUITY-SEQUENCE:1\n"); got != want {
+		t.Errorf("playlist has %d discontinuities, want %d:\n%s", got, want, rendered)
+	}
+}
+
 func TestOverdueSegmentIsDropped(t *testing.T) {
 	const (
 		frameRate = 10
-		seconds   = 30
+		seconds   = 25
 	)
 	everySecond := func(i int) bool { return i%frameRate == 0 }
 	from10sTo22s := func(i int) bool { return i > 10*frameRate && i < 22*frameRate }
@@ -80,10 +115,7 @@ func TestOverdueSegmentIsDropped(t *testing.T) {
 				if maxOpenBytes == 0 || maxOpenBytes > limit {
 					t.Errorf("the open segment grew to %d bytes, want at most %d", maxOpenBytes, limit)
 				}
-				playlist := stream.Playlist().Rendered()
-				if got := strings.Count(playlist, "#EXT-X-DISCONTINUITY\n") + strings.Count(playlist, "#EXT-X-DISCONTINUITY-SEQUENCE:1\n"); got != tt.wantDrops {
-					t.Errorf("playlist has %d discontinuities, want %d:\n%s", got, tt.wantDrops, playlist)
-				}
+				checkDiscontinuities(t, stream.Playlist(), tt.wantDrops)
 			})
 		})
 	}

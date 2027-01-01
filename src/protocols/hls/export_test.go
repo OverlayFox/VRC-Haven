@@ -53,6 +53,17 @@ func (p *LivePlaylist) OldestSeq() uint64 {
 	return p.segments[0].seq
 }
 
+// DiscontinuitySegments returns the data of every retained segment that follows a discontinuity.
+func (p *LivePlaylist) DiscontinuitySegments() [][]byte {
+	var data [][]byte
+	for _, seg := range p.segments {
+		if seg.discontinuity {
+			data = append(data, seg.data)
+		}
+	}
+	return data
+}
+
 func (s *Server) Stream() *LiveStream {
 	return s.stream
 }
