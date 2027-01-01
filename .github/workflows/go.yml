@@ -93,7 +93,7 @@ jobs:
           COVERAGE: ${{ needs.build.outputs.coverage }}
         run: |
           mkdir _site
-          printf '{"schemaVersion":1,"label":"coverage","message":"%s","color":"blue"}\n' "${COVERAGE:?}" > _site/coverage.json
+          printf '{"schemaVersion":1,"label":"Test Coverage","message":"%s","color":"blue"}\n' "${COVERAGE:?}" > _site/coverage.json
       - uses: actions/upload-pages-artifact@v5
       - name: Deploy to GitHub Pages
         id: deployment

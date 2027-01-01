@@ -8,7 +8,7 @@
   <a href="https://github.com/OverlayFox/VRC-Haven/actions/workflows/go.yml"><img src="https://github.com/OverlayFox/VRC-Haven/actions/workflows/go.yml/badge.svg" alt="Build Status"></a>
   <a href="https://github.com/OverlayFox/VRC-Haven/actions/workflows/codeql.yml"><img src="https://github.com/OverlayFox/VRC-Haven/actions/workflows/codeql.yml/badge.svg" alt="CodeQL"></a>
   <a href="https://github.com/OverlayFox/VRC-Haven/actions/workflows/e2e.yml"><img src="https://github.com/OverlayFox/VRC-Haven/actions/workflows/e2e.yml/badge.svg?branch=main" alt="e2e Player Tests"></a>
-  <a href="https://github.com/OverlayFox/VRC-Haven/actions/workflows/go.yml"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Foverlayfox.github.io%2FVRC-Haven%2Fcoverage.json" alt="Test Coverage"></a>
+  <a href="https://github.com/OverlayFox/VRC-Haven/actions/workflows/go.yml"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Foverlayfox.github.io%2FVRC-Haven%2Fcoverage.json&label=Test%20Coverage" alt="Test Coverage"></a>
   <img src="https://img.shields.io/github/go-mod/go-version/OverlayFox/VRC-Haven" alt="Go Version">
   <a href="LICENSE"><img src="https://img.shields.io/github/license/OverlayFox/VRC-Haven" alt="License"></a>
 </p>
