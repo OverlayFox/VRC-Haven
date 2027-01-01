@@ -59,8 +59,14 @@ In OBS, open **Settings → Stream**, set **Service** to **Custom**, leave **Str
 srt://<flagship ip>:8890?streamid=publish:ingest&passphrase=<passphrase>
 ```
 
-In OBS under **Settings → Output**, use H.264 video with a keyframe interval of 1 or 2 seconds (Longer intervals add delay and increase memory usage) and AAC audio.<br>
-VRC-Haven always needs both, and disconnects OBS if video or audio is missing for 5 seconds. If you add an SRT `latency` to the URL, keep it well below 5 seconds, because it delays the start of your stream. <br>
+In OBS under **Settings → Output**, use H.264 video with a keyframe interval of 1 second and AAC audio.<br>
+VRC-Haven disconnects OBS and logs the reason as an error if:
+
+- the stream has a track that is not H.264 or AAC
+- the keyframe interval is longer than 1 second for 5 seconds
+- video or audio is missing for 5 seconds
+
+OBS only shows that it was disconnected, so look for the reason in the flagship's log. If you add an SRT `latency` to the URL, keep it well below 5 seconds, because it delays the start of your stream. <br>
 You can freely choose your bitrate and resolution. <br>
 Just remember your viewers need to download and decode the data and if their internet/PC isn't good enough, their stream might stall and stutter.
 

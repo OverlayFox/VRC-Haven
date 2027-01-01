@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- [#75](https://github.com/OverlayFox/VRC-Haven/issues/75) - the flagship now disconnects a publisher that sends anything other than H.264 and AAC, or a keyframe interval longer than 1s for 5 seconds, and logs the reason.
+
+### Changed
+
+- [#75](https://github.com/OverlayFox/VRC-Haven/issues/75) - the e2e test clip now has a 1s keyframe interval.
+
 ### Fixed
 
 - [#94](https://github.com/OverlayFox/VRC-Haven/issues/94) - `EXT-X-MEDIA-SEQUENCE` and `EXT-X-DISCONTINUITY-SEQUENCE` no longer go backwards when a longer segment raises the target duration.

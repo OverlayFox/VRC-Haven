@@ -316,6 +316,8 @@ func (h *Haven) initPublisher() {
 		OutputBufferCap: 200,
 		AudioDriftLimit: 20 * time.Millisecond,
 		WaitForData:     h.publisher.GetType() == types.ConnectionTypePublishingEscort,
+		// An escort can't fix the encoder, the flagship already disconnects the publisher
+		EnforceEncoderSettings: h.publisher.GetType() == types.ConnectionTypePublisher,
 	})
 }
 

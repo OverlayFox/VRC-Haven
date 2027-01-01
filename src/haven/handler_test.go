@@ -10,6 +10,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/asticode/go-astits"
 	"github.com/datarhei/gosrt/packet"
 	"github.com/rs/zerolog"
 
@@ -382,4 +383,40 @@ func TestOnlyAnEscortMayWaitForTheFirstData(t *testing.T) {
 			})
 		})
 	}
+}
+
+func TestPublisherWithUnsupportedCodecIsDisconnected(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var logs bytes.Buffer
+		h, err := haven.NewHaven(t.Context(), zerolog.New(zerolog.SyncWriter(&logs)), haven.Config{IsFlagship: true}, nil, "passphrase", "ingest")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer h.Close()
+		publisher := newStubPublisher(t)
+		if err := h.AddConnection(publisher); err != nil {
+			t.Fatal(err)
+		}
+
+		var tables bytes.Buffer
+		muxer := astits.NewMuxer(t.Context(), &tables)
+		if err := muxer.AddElementaryStream(astits.PMTElementaryStream{ElementaryPID: 256, StreamType: astits.StreamTypeH265Video}); err != nil {
+			t.Fatal(err)
+		}
+		muxer.SetPCRPID(256)
+		for range 2 {
+			if _, err := muxer.WriteTables(); err != nil {
+				t.Fatal(err)
+			}
+		}
+		publisher.send(t, tables.Bytes())
+		synctest.Wait()
+
+		if publisher.ctx.Err() == nil {
+			t.Fatal("publisher is still connected")
+		}
+		if got := logs.String(); !strings.Contains(got, `"level":"error"`) || !strings.Contains(got, multiplexer.ErrUnsupportedCodec.Error()) {
+			t.Fatalf("the reason for the disconnect is not logged as an error:\n%s", got)
+		}
+	})
 }
