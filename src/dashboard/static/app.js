@@ -122,7 +122,7 @@ function renderErrors(errors) {
   if (errors.length === 0) return null;
   return el(
     "section",
-    { class: "card errors", role: "alert" },
+    { class: "card errors" },
     errors.map((e) => el("div", {}, el("h2", { class: "bad" }, e.title), el("p", {}, e.message), el("div", { class: "sub" }, fmtDuration(e.age_ms) + " ago"))),
   );
 }
