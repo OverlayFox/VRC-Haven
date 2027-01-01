@@ -17,6 +17,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - [#75](https://github.com/OverlayFox/VRC-Haven/issues/75) - the e2e test clip now has a 1s keyframe interval.
+- [#170](https://github.com/OverlayFox/VRC-Haven/issues/170) - the e2e tests and CodeQL now only run on a PR when it is marked as ready for review.
+- [#170](https://github.com/OverlayFox/VRC-Haven/issues/170) - a new push to a PR now cancels its outdated CI runs.
+- [#170](https://github.com/OverlayFox/VRC-Haven/issues/170) - merged the changelog and AI attribution checks into one CI job.
 
 ### Fixed
 
