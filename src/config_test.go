@@ -151,3 +151,18 @@ func TestLoadConfigRedirectionTesting(t *testing.T) {
 		}
 	}
 }
+
+func TestLoadConfigDashboardAddress(t *testing.T) {
+	writeEnvFile(t, validEnvFile)
+
+	for value, want := range map[string]string{"": "127.0.0.1", "0.0.0.0": "0.0.0.0"} {
+		t.Setenv("DASHBOARD_ADDRESS", value)
+		config, err := src.LoadConfig(false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if config.Dashboard.Address != want {
+			t.Errorf("dashboard address = %q for %q, want %q", config.Dashboard.Address, value, want)
+		}
+	}
+}
