@@ -35,8 +35,8 @@ func TestWrongCodecIsRejectedEverySecondTime(t *testing.T) {
 	config := gosrt.DefaultConfig()
 	config.StreamId = types.ConnectionTypePublisher.String() + ":" + testStreamID
 	config.Passphrase = testPassphrase
-	// gosrt names unknown handshake types in base 32
-	wantCode := "REJECT (" + strconv.FormatUint(uint64(gosrt.REJX_NOTSUP_MEDIA), 32) + ")"
+	// gosrt shows the raw value in base 32, libsrt subtracts 1000 from it to get the reason
+	wantCode := "REJECT (" + strconv.FormatUint(uint64(gosrt.REJX_NOTSUP_MEDIA+1000), 32) + ")"
 
 	for attempt := range 3 {
 		conn, err := gosrt.Dial("srt", s.srtAddr, config)
