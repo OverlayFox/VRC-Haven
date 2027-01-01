@@ -429,5 +429,24 @@ func TestPublisherWithUnsupportedCodecIsDisconnected(t *testing.T) {
 		if err := h.PublisherRejection(2); err != nil {
 			t.Fatalf("the publisher after that is rejected too: %v", err)
 		}
+
+		active := h.Errors()
+		if len(active) != 1 || !strings.Contains(active[0].Message, multiplexer.ErrUnsupportedCodec.Error()) {
+			t.Fatalf("active errors = %+v, want the unsupported codec", active)
+		}
+		// An escort may wait for data, so it keeps running without a stream
+		next := newStubPublisher(t)
+		next.connType = types.ConnectionTypePublishingEscort
+		if err := h.AddConnection(next); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(14 * time.Second)
+		if len(h.Errors()) != 1 {
+			t.Fatal("the error was cleared before the next stream proved to work")
+		}
+		time.Sleep(2 * time.Second)
+		if active := h.Errors(); len(active) != 0 {
+			t.Fatalf("active errors = %+v after the next stream ran for 16s, want none", active)
+		}
 	})
 }

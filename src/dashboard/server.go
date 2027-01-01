@@ -32,6 +32,17 @@ func NewSection[T any](key string, stats func() T) Section {
 	return Section{Key: key, Stats: func() any { return stats() }}
 }
 
+// NewErrorSection shows the errors of all sources in one panel, which is hidden while there are none.
+func NewErrorSection(sources ...func() []types.ActiveError) Section {
+	return NewSection("errors", func() []types.ActiveError {
+		active := []types.ActiveError{}
+		for _, source := range sources {
+			active = append(active, source()...)
+		}
+		return active
+	})
+}
+
 type sectionStatus struct {
 	Key  string `json:"key"`
 	Data any    `json:"data"`

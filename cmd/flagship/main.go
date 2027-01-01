@@ -66,6 +66,7 @@ func main() {
 
 	if config.Dashboard.Username != "" && config.Dashboard.Password != "" {
 		dashboardServer, err := dashboard.New(logger, config.Dashboard,
+			dashboard.NewErrorSection(haven.Errors),
 			dashboard.NewSection("ingest", haven.PublisherStats),
 			dashboard.NewSection("escorts", haven.EscortStats),
 			dashboard.NewSection("redirects", hlsServer.RedirectStats),

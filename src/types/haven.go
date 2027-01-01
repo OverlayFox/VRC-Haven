@@ -16,6 +16,8 @@ type Haven interface {
 	// PublisherStats returns the stream's source, the publisher on a flagship or the upstream flagship on an escort. Nil while none is connected.
 	PublisherStats() *PeerStats
 	EscortStats() []PeerStats
+	// Errors returns the problems that currently keep the stream from working.
+	Errors() []ActiveError
 
 	Close()
 }

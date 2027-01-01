@@ -18,6 +18,12 @@ import (
 // demuxerInputCap is how many SRT packets may queue for the demuxer.
 const demuxerInputCap = 2048
 
+const (
+	streamErrorTitle = "Stream disconnected"
+	// streamHealthyAfter is how long a stream must run before the last one's error is cleared, longer than any of the demuxer's checks take.
+	streamHealthyAfter = 15 * time.Second
+)
+
 type Haven struct {
 	logger zerolog.Logger
 
@@ -30,6 +36,7 @@ type Haven struct {
 	viewers   map[net.Addr]types.ConnectionRTSP // viewers are connections that only consume the stream
 
 	rejection publisherRejection
+	errors    types.ErrorList
 
 	publisherMtx sync.RWMutex
 	escortMtx    sync.RWMutex
@@ -377,11 +384,16 @@ func (h *Haven) demuxerToBufferWrite(pipeline *sync.WaitGroup, publisher types.C
 	pipeline.Go(func() {
 		// Nothing reaches the viewers without the demuxer, so the publisher must notice and reconnect
 		defer publisher.Close()
+		healthy := time.NewTimer(streamHealthyAfter)
+		defer healthy.Stop()
 		for {
 			select {
 			case <-h.ctx.Done():
 				h.logger.Debug().Msg("Haven context done, closing demuxer")
 				return
+
+			case <-healthy.C:
+				h.errors.Clear(streamErrorTitle)
 
 			case frame, ok := <-demuxerEgress:
 				if !ok {
@@ -390,6 +402,7 @@ func (h *Haven) demuxerToBufferWrite(pipeline *sync.WaitGroup, publisher types.C
 					select {
 					case err := <-demuxerErrCh:
 						h.logger.Error().Err(err).Msg("Demuxer error, disconnecting publisher")
+						h.errors.Set(streamErrorTitle, err)
 						if multiplexer.IsEncoderSettingsError(err) {
 							h.rejection.set(err)
 						}
@@ -500,6 +513,10 @@ func (h *Haven) PublisherStats() *types.PeerStats {
 	}
 	stats := peerStats(h.publisher)
 	return &stats
+}
+
+func (h *Haven) Errors() []types.ActiveError {
+	return h.errors.Active()
 }
 
 func (h *Haven) EscortStats() []types.PeerStats {
