@@ -74,27 +74,30 @@ jobs:
           echo "Total coverage: $total"
           echo "total=$total" >> "$GITHUB_OUTPUT"
 
-  # The README badge reads coverage.json from the badges branch through shields.io.
-  # The branch only ever holds one commit, so it is replaced on every push to main.
+  # The README badge reads coverage.json from GitHub Pages through shields.io.
+  # Each deployment replaces the whole Pages site, so anything else on it has to be deployed from this job too.
   coverage-badge:
     runs-on: ubuntu-latest
     needs: build
     if: github.event_name == 'push'
     permissions:
-      contents: write
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency: github-pages
     steps:
-      - uses: actions/checkout@v7
-      - name: Publish the coverage to the badges branch
+      - name: Write coverage.json
         env:
           COVERAGE: ${{ needs.build.outputs.coverage }}
         run: |
-          git switch --orphan badges
-          printf '{"schemaVersion":1,"label":"coverage","message":"%s","color":"blue"}\n' "${COVERAGE:?}" > coverage.json
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add coverage.json
-          git commit -m "update coverage badge"
-          git push --force origin badges
+          mkdir _site
+          printf '{"schemaVersion":1,"label":"coverage","message":"%s","color":"blue"}\n' "${COVERAGE:?}" > _site/coverage.json
+      - uses: actions/upload-pages-artifact@v5
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
 
   lint:
     runs-on: ubuntu-latest
