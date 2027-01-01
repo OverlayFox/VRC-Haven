@@ -1,6 +1,7 @@
 package hls_test
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -67,6 +68,65 @@ func TestPlaylistDiscontinuity(t *testing.T) {
 	}
 	if p.OldestSeq() <= 3 {
 		t.Fatal("tagged segment still retained, test did not slide far enough")
+	}
+}
+
+func playlistTagUint(t *testing.T, rendered, prefix string) uint64 {
+	t.Helper()
+	for line := range strings.SplitSeq(rendered, "\n") {
+		if raw, ok := strings.CutPrefix(line, prefix); ok {
+			v, err := strconv.ParseUint(raw, 10, 64)
+			if err != nil {
+				t.Fatalf("parse %s%s: %v", prefix, raw, err)
+			}
+			return v
+		}
+	}
+	return 0
+}
+
+func TestPlaylistMediaSequenceNeverDecreases(t *testing.T) {
+	p := hls.NewLivePlaylist()
+	addSegments(p, 22)
+	p.MarkDiscontinuity()
+	addSegments(p, 8)
+
+	prevMedia := playlistTagUint(t, p.Rendered(), "#EXT-X-MEDIA-SEQUENCE:")
+	prevDiscontinuity := playlistTagUint(t, p.Rendered(), "#EXT-X-DISCONTINUITY-SEQUENCE:")
+	if prevMedia != 24 || prevDiscontinuity != 1 {
+		t.Fatalf("setup got media=%d discontinuity=%d, want 24 and 1:\n%s", prevMedia, prevDiscontinuity, p.Rendered())
+	}
+
+	step := func(d time.Duration) {
+		t.Helper()
+		seq := p.AddSegment(d)
+		rendered := p.Rendered()
+		media := playlistTagUint(t, rendered, "#EXT-X-MEDIA-SEQUENCE:")
+		discontinuity := playlistTagUint(t, rendered, "#EXT-X-DISCONTINUITY-SEQUENCE:")
+		if media < prevMedia {
+			t.Fatalf("after seg %d (%s): media sequence dropped from %d to %d:\n%s", seq, d, prevMedia, media, rendered)
+		}
+		if discontinuity < prevDiscontinuity {
+			t.Fatalf("after seg %d (%s): discontinuity sequence dropped from %d to %d:\n%s", seq, d, prevDiscontinuity, discontinuity, rendered)
+		}
+		prevMedia = media
+		prevDiscontinuity = discontinuity
+	}
+
+	step(2 * time.Second)
+	for range 6 {
+		step(time.Second)
+	}
+	if listed := strings.Count(p.Rendered(), "#EXTINF:"); listed != 11 {
+		t.Errorf("window grew to %d segments after 2s segment, want 11:\n%s", listed, p.Rendered())
+	}
+
+	step(4 * time.Second)
+	for range 12 {
+		step(time.Second)
+	}
+	if listed := strings.Count(p.Rendered(), "#EXTINF:"); listed != 20 {
+		t.Errorf("window grew to %d segments after 4s segment, want 20:\n%s", listed, p.Rendered())
 	}
 }
 
