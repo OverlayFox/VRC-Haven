@@ -388,6 +388,42 @@ func TestOnlyAnEscortMayWaitForTheFirstData(t *testing.T) {
 	}
 }
 
+// newTestStream returns a function that muxes one video and one audio frame for the given second.
+func newTestStream(t *testing.T) func(second int) []byte {
+	t.Helper()
+	var stream bytes.Buffer
+	muxer := astits.NewMuxer(t.Context(), &stream)
+	for pid, streamType := range map[uint16]astits.StreamType{256: astits.StreamTypeH264Video, 257: astits.StreamTypeAACAudio} {
+		if err := muxer.AddElementaryStream(astits.PMTElementaryStream{ElementaryPID: pid, StreamType: streamType}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	muxer.SetPCRPID(256)
+	frames := map[uint16][]byte{
+		256: {0, 0, 0, 1, 0x65, 0x88},
+		257: {0xFF, 0xF1, 0x4C, 0x80, 0x01, 0x1F, 0xFC, 0x21, 0x10}, // ADTS, 48 kHz stereo
+	}
+	return func(second int) []byte {
+		stream.Reset()
+		if _, err := muxer.WriteTables(); err != nil {
+			t.Fatal(err)
+		}
+		for pid, data := range frames {
+			if _, err := muxer.WriteData(&astits.MuxerData{PID: pid, PES: &astits.PESData{
+				Header: &astits.PESHeader{StreamID: 0xE0, OptionalHeader: &astits.PESOptionalHeader{
+					MarkerBits:      2,
+					PTSDTSIndicator: astits.PTSDTSIndicatorOnlyPTS,
+					PTS:             &astits.ClockReference{Base: int64(second+1) * 90_000},
+				}},
+				Data: data,
+			}}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return bytes.Clone(stream.Bytes())
+	}
+}
+
 func TestPublisherWithUnsupportedCodecIsDisconnected(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		var logs bytes.Buffer
@@ -434,19 +470,31 @@ func TestPublisherWithUnsupportedCodecIsDisconnected(t *testing.T) {
 		if len(active) != 1 || !strings.Contains(active[0].Message, multiplexer.ErrUnsupportedCodec.Error()) {
 			t.Fatalf("active errors = %+v, want the unsupported codec", active)
 		}
-		// An escort may wait for data, so it keeps running without a stream
+		// An escort may wait for data, which says nothing about the stream
 		next := newStubPublisher(t)
 		next.connType = types.ConnectionTypePublishingEscort
 		if err := h.AddConnection(next); err != nil {
 			t.Fatal(err)
 		}
-		time.Sleep(14 * time.Second)
+		time.Sleep(time.Minute)
 		if len(h.Errors()) != 1 {
-			t.Fatal("the error was cleared before the next stream proved to work")
+			t.Fatal("the error was cleared without a stream")
 		}
-		time.Sleep(2 * time.Second)
+
+		streamTS := newTestStream(t)
+		for second := range 20 {
+			next.send(t, streamTS(second))
+			synctest.Wait()
+			if second == 14 && len(h.Errors()) != 1 {
+				t.Fatal("the error was cleared before the next stream proved to work")
+			}
+			time.Sleep(time.Second)
+		}
+		if next.ctx.Err() != nil {
+			t.Fatal("the working stream was disconnected")
+		}
 		if active := h.Errors(); len(active) != 0 {
-			t.Fatalf("active errors = %+v after the next stream ran for 16s, want none", active)
+			t.Fatalf("active errors = %+v after the next stream ran for 20s, want none", active)
 		}
 	})
 }

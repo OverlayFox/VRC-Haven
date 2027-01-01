@@ -20,7 +20,7 @@ const demuxerInputCap = 2048
 
 const (
 	streamErrorTitle = "Stream disconnected"
-	// streamHealthyAfter is how long a stream must run before the last one's error is cleared, longer than any of the demuxer's checks take.
+	// streamHealthyAfter is how long after its first frame a stream must still run before the last one's error is cleared, longer than any of the demuxer's checks take.
 	streamHealthyAfter = 15 * time.Second
 )
 
@@ -384,15 +384,14 @@ func (h *Haven) demuxerToBufferWrite(pipeline *sync.WaitGroup, publisher types.C
 	pipeline.Go(func() {
 		// Nothing reaches the viewers without the demuxer, so the publisher must notice and reconnect
 		defer publisher.Close()
-		healthy := time.NewTimer(streamHealthyAfter)
-		defer healthy.Stop()
+		var healthy <-chan time.Time // starts with the first frame, an escort may wait for it
 		for {
 			select {
 			case <-h.ctx.Done():
 				h.logger.Debug().Msg("Haven context done, closing demuxer")
 				return
 
-			case <-healthy.C:
+			case <-healthy:
 				h.errors.Clear(streamErrorTitle)
 
 			case frame, ok := <-demuxerEgress:
@@ -411,6 +410,9 @@ func (h *Haven) demuxerToBufferWrite(pipeline *sync.WaitGroup, publisher types.C
 					return
 				}
 
+				if healthy == nil {
+					healthy = time.After(streamHealthyAfter)
+				}
 				err := buf.Write(frame.Clone())
 				if err != nil {
 					h.logger.Error().Err(err).Msg("Demuxer egress to buffer write error")
