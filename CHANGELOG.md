@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- [#94](https://github.com/OverlayFox/VRC-Haven/issues/94) - `EXT-X-MEDIA-SEQUENCE` and `EXT-X-DISCONTINUITY-SEQUENCE` no longer go backwards when a longer segment raises the target duration.
 - [#102](https://github.com/OverlayFox/VRC-Haven/issues/102) - flagship and escort startup now fails when the HLS port is already in use instead of continuing without HLS.
 
 ## [v0.2.0] - 2026-12-30
