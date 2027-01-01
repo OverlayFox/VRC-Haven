@@ -46,11 +46,14 @@ func TestValidatePath(t *testing.T) {
 func TestOldCredentialPathNotFound(t *testing.T) {
 	var config hls.Config
 	config.SetDefaults()
+	config.Address = "127.0.0.1"
+	config.Port = 0
 	config.IsFlagship = true
 	s, err := hls.New(t.Context(), zerolog.Nop(), config, nil, nil)
 	if err != nil {
 		t.Fatalf("create HLS server: %v", err)
 	}
+	t.Cleanup(s.Close)
 
 	defer func() {
 		if r := recover(); r != nil {
@@ -97,11 +100,14 @@ func newFlagship(t *testing.T, haven types.Haven) *hls.Server {
 
 	var config hls.Config
 	config.SetDefaults()
+	config.Address = "127.0.0.1"
+	config.Port = 0
 	config.IsFlagship = true
 	s, err := hls.New(t.Context(), zerolog.Nop(), config, haven, stubLocator{})
 	if err != nil {
 		t.Fatalf("create HLS server: %v", err)
 	}
+	t.Cleanup(s.Close)
 	return s
 }
 
@@ -204,6 +210,8 @@ func (h *testingHaven) GetFirstEscort() types.ConnectionSRT { return h.escort }
 func TestRedirectionTesting(t *testing.T) {
 	var config hls.Config
 	config.SetDefaults()
+	config.Address = "127.0.0.1"
+	config.Port = 0
 	config.IsFlagship = true
 	config.RedirectionTesting = true
 	haven := &testingHaven{}
@@ -211,6 +219,7 @@ func TestRedirectionTesting(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(s.Close)
 
 	rec := serve(s, "/vrchaven.m3u8")
 	if rec.Code != http.StatusServiceUnavailable {
@@ -275,5 +284,119 @@ func TestCloseDoesNotWaitForStalledClient(t *testing.T) {
 	case <-closed:
 	case <-time.After(types.ShutdownTimeout + 1500*time.Millisecond):
 		t.Fatal("Close is blocked by a stalled client")
+	}
+}
+
+func TestNewFailsWhenPortInUse(t *testing.T) {
+	occupied, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer occupied.Close()
+
+	var config hls.Config
+	config.SetDefaults()
+	config.Address = "127.0.0.1"
+	config.Port = occupied.Addr().(*net.TCPAddr).Port
+
+	s, err := hls.New(t.Context(), zerolog.Nop(), config, nil, nil)
+	if err == nil {
+		s.Close()
+		t.Fatalf("New succeeded while port %d was already in use", config.Port)
+	}
+}
+
+func TestNewBindsPortAndServes(t *testing.T) {
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr := l.Addr().String()
+	port := l.Addr().(*net.TCPAddr).Port
+	_ = l.Close()
+
+	var config hls.Config
+	config.SetDefaults()
+	config.Address = "127.0.0.1"
+	config.Port = port
+
+	s, err := hls.New(t.Context(), zerolog.Nop(), config, nil, nil)
+	if err != nil {
+		t.Fatalf("create HLS server: %v", err)
+	}
+
+	if dup, dupErr := net.Listen("tcp", addr); dupErr == nil {
+		_ = dup.Close()
+		s.Close()
+		t.Fatalf("port %d was not bound by New", port)
+	}
+
+	s.Start()
+
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://"+addr+"/invalid", nil)
+	if err != nil {
+		s.Close()
+		t.Fatal(err)
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		s.Close()
+		t.Fatalf("request to started HLS server failed: %v", err)
+	}
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusNotFound {
+		s.Close()
+		t.Fatalf("status %d, want 404", resp.StatusCode)
+	}
+
+	s.Close()
+
+	rebound, err := net.Listen("tcp", addr)
+	if err != nil {
+		t.Fatalf("port %d was still in use after Close: %v", port, err)
+	}
+	_ = rebound.Close()
+}
+
+func TestCloseWithoutStartReleasesPort(t *testing.T) {
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr := l.Addr().String()
+	port := l.Addr().(*net.TCPAddr).Port
+	_ = l.Close()
+
+	var config hls.Config
+	config.SetDefaults()
+	config.Address = "127.0.0.1"
+	config.Port = port
+
+	s, err := hls.New(t.Context(), zerolog.Nop(), config, nil, nil)
+	if err != nil {
+		t.Fatalf("create HLS server: %v", err)
+	}
+	s.Close()
+
+	rebound, err := net.Listen("tcp", addr)
+	if err != nil {
+		t.Fatalf("port %d was still in use after Close without Start: %v", port, err)
+	}
+	_ = rebound.Close()
+}
+
+func TestStartAndCloseImmediately(t *testing.T) {
+	var config hls.Config
+	config.SetDefaults()
+	config.Address = "127.0.0.1"
+	config.Port = 0
+
+	for range 20 {
+		s, err := hls.New(t.Context(), zerolog.Nop(), config, nil, nil)
+		if err != nil {
+			t.Fatalf("create HLS server: %v", err)
+		}
+		s.Start()
+		s.Close()
 	}
 }

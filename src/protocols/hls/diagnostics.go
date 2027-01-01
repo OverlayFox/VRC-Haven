@@ -239,7 +239,7 @@ func (c *Connection) monitor() {
 		c.mtx.RUnlock()
 		info, hasInfo := c.stream.info()
 
-		if hasInfo {
+		if hasInfo && !health.lastSegmentAt.IsZero() {
 			sinceSegment := now.Sub(health.lastSegmentAt)
 			stall := stallTimeout(info.targetDuration)
 			switch {

@@ -21,6 +21,7 @@ type Server struct {
 	logger zerolog.Logger
 	config Config
 
+	listener   net.Listener
 	httpServer *http.Server
 
 	haven   types.Haven
@@ -45,11 +46,20 @@ func New(upstreamCtx context.Context, logger zerolog.Logger, config Config, have
 		return nil, err
 	}
 
+	addr := net.JoinHostPort(config.Address, strconv.Itoa(config.Port))
+	var lc net.ListenConfig
+	listener, err := lc.Listen(upstreamCtx, "tcp", addr)
+	if err != nil {
+		return nil, err
+	}
+
 	ctx, cancel := context.WithCancel(upstreamCtx)
 	logger = logger.With().Str("component", "hls").Logger()
 	s := &Server{
 		logger: logger,
 		config: config,
+
+		listener: listener,
 
 		haven:   haven,
 		locator: locator,
@@ -62,7 +72,6 @@ func New(upstreamCtx context.Context, logger zerolog.Logger, config Config, have
 		cancel: cancel,
 	}
 	s.httpServer = &http.Server{
-		Addr:        fmt.Sprintf("%s:%d", config.Address, config.Port),
 		Handler:     s,
 		ReadTimeout: 10 * time.Second,
 		IdleTimeout: 60 * time.Second,
@@ -74,8 +83,8 @@ func New(upstreamCtx context.Context, logger zerolog.Logger, config Config, have
 func (s *Server) Start() {
 	s.wg.Go(s.monitor)
 	s.wg.Go(func() {
-		if err := s.httpServer.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			s.logger.Error().Err(err).Msg("HLS server failed to start")
+		if err := s.httpServer.Serve(s.listener); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			s.logger.Error().Err(err).Msg("HLS server failed")
 		}
 	})
 	s.logger.Info().Str("address", s.config.Address).Int("port", s.config.Port).Msg("HLS server started")
@@ -94,6 +103,7 @@ func (s *Server) Close() {
 		_ = s.httpServer.Close()
 	}
 	s.wg.Wait()
+	_ = s.listener.Close()
 
 	s.connMtx.Lock()
 	if s.connection != nil {

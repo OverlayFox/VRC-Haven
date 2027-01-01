@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- [#94](https://github.com/OverlayFox/VRC-Haven/issues/94) - `EXT-X-MEDIA-SEQUENCE` and `EXT-X-DISCONTINUITY-SEQUENCE` no longer go backwards when a longer segment raises the target duration.
+- [#102](https://github.com/OverlayFox/VRC-Haven/issues/102) - flagship and escort startup now fails when the HLS port is already in use instead of continuing without HLS.
+- [#107](https://github.com/OverlayFox/VRC-Haven/issues/107) - "HLS playlist stopped advancing" is no longer logged every second after a publisher reconnects.
 - [#111](https://github.com/OverlayFox/VRC-Haven/issues/111) - the dashboard now listens on `127.0.0.1` by default, as `.env.example` says. Set `DASHBOARD_ADDRESS=0.0.0.0` to reach it from other machines.
 
 ## [v0.2.0] - 2026-12-30

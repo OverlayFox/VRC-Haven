@@ -1,6 +1,7 @@
 package hls
 
 import (
+	"bytes"
 	"time"
 
 	"github.com/rs/zerolog"
@@ -93,4 +94,18 @@ func (s *LiveStream) Ready() bool {
 	default:
 		return false
 	}
+}
+
+// StartMonitor runs the monitor without a muxer, segments come from FinishSegment.
+func (c *Connection) StartMonitor() {
+	c.seg = newSegmenter(c.logger, nil, c.stream)
+	c.stream.beginFeed()
+	c.wg.Go(c.monitor)
+}
+
+func (c *Connection) FinishSegment(duration time.Duration) {
+	c.mtx.Lock()
+	defer c.mtx.Unlock()
+	c.seg.current = &bytes.Buffer{}
+	c.seg.finishSegment(c.seg.segmentStart + duration)
 }
