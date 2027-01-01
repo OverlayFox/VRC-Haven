@@ -3,6 +3,7 @@
 // Polls /api/status and renders each section with the renderer of the same key.
 // To add a panel: register a dashboard.Section in Go and add a renderer here.
 // Sections without a renderer are shown as raw JSON.
+// To show another error, call Set on a types.ErrorList in Go, no change is needed here.
 
 const POLL_INTERVAL_MS = 2000;
 
@@ -114,6 +115,15 @@ function srtDetails(srt) {
       ["Latency", srt.latency_ms + " ms"],
       ["Received", fmtBytes(srt.byte_recv)],
     ].map(([k, v]) => el("div", {}, el("dt", {}, k), el("dd", {}, v))),
+  );
+}
+
+function renderErrors(errors) {
+  if (errors.length === 0) return null;
+  return el(
+    "section",
+    { class: "card errors" },
+    errors.map((e) => el("div", {}, el("h2", { class: "bad" }, e.title), el("p", {}, e.message), el("div", { class: "sub" }, fmtDuration(e.age_ms) + " ago"))),
   );
 }
 
@@ -244,6 +254,7 @@ function renderRaw(data, _status, key) {
 }
 
 const renderers = {
+  errors: renderErrors,
   ingest: renderIngest,
   escorts: renderEscorts,
   redirects: renderRedirects,
@@ -273,10 +284,10 @@ function render(status) {
   document.getElementById("uptime").textContent = "up " + fmtDuration(status.uptime_ms);
 
   root.replaceChildren(
-    ...status.sections.map((section) => {
+    ...status.sections.flatMap((section) => {
       const renderer = renderers[section.key] || renderRaw;
       try {
-        return renderer(section.data, status, section.key);
+        return renderer(section.data, status, section.key) || [];
       } catch (err) {
         return card(section.key, el("p", { class: "bad" }, "Failed to render: " + err.message));
       }

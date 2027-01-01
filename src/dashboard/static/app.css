@@ -104,6 +104,18 @@ body.role-escort main {
   min-width: 0;
 }
 
+.card.errors {
+  display: grid;
+  gap: 14px;
+  border-color: var(--bad);
+  border-left-width: 4px;
+}
+
+.errors h2,
+.errors p {
+  margin: 0 0 4px;
+}
+
 .tiles {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));

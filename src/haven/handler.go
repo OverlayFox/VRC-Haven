@@ -18,6 +18,12 @@ import (
 // demuxerInputCap is how many SRT packets may queue for the demuxer.
 const demuxerInputCap = 2048
 
+const (
+	streamErrorTitle = "Stream disconnected"
+	// streamHealthyAfter is how long after its first frame a stream must still run before the last one's error is cleared, longer than any of the demuxer's checks take.
+	streamHealthyAfter = 15 * time.Second
+)
+
 type Haven struct {
 	logger zerolog.Logger
 
@@ -28,6 +34,9 @@ type Haven struct {
 	publisher types.ConnectionSRT               // publisher provides the main stream
 	escorts   []types.ConnectionSRT             // escorts are nodes that relay the publisher's stream to viewers
 	viewers   map[net.Addr]types.ConnectionRTSP // viewers are connections that only consume the stream
+
+	rejection publisherRejection
+	errors    types.ErrorList
 
 	publisherMtx sync.RWMutex
 	escortMtx    sync.RWMutex
@@ -89,6 +98,10 @@ func (h *Haven) GetPublisher() (types.ConnectionSRT, error) {
 		return nil, types.ErrPublisherNotFound
 	}
 	return h.publisher, nil
+}
+
+func (h *Haven) PublisherRejection(peerSocketID uint32) error {
+	return h.rejection.check(peerSocketID)
 }
 
 func (h *Haven) GetClosestEscort(location types.Location) types.ConnectionSRT {
@@ -316,6 +329,8 @@ func (h *Haven) initPublisher() {
 		OutputBufferCap: 200,
 		AudioDriftLimit: 20 * time.Millisecond,
 		WaitForData:     h.publisher.GetType() == types.ConnectionTypePublishingEscort,
+		// An escort can't fix the encoder, the flagship already disconnects the publisher
+		EnforceEncoderSettings: h.publisher.GetType() == types.ConnectionTypePublisher,
 	})
 }
 
@@ -369,11 +384,15 @@ func (h *Haven) demuxerToBufferWrite(pipeline *sync.WaitGroup, publisher types.C
 	pipeline.Go(func() {
 		// Nothing reaches the viewers without the demuxer, so the publisher must notice and reconnect
 		defer publisher.Close()
+		var healthy <-chan time.Time // starts with the first frame, an escort may wait for it
 		for {
 			select {
 			case <-h.ctx.Done():
 				h.logger.Debug().Msg("Haven context done, closing demuxer")
 				return
+
+			case <-healthy:
+				h.errors.Clear(streamErrorTitle)
 
 			case frame, ok := <-demuxerEgress:
 				if !ok {
@@ -382,11 +401,18 @@ func (h *Haven) demuxerToBufferWrite(pipeline *sync.WaitGroup, publisher types.C
 					select {
 					case err := <-demuxerErrCh:
 						h.logger.Error().Err(err).Msg("Demuxer error, disconnecting publisher")
+						h.errors.Set(streamErrorTitle, err)
+						if multiplexer.IsEncoderSettingsError(err) {
+							h.rejection.set(err)
+						}
 					default:
 					}
 					return
 				}
 
+				if healthy == nil {
+					healthy = time.After(streamHealthyAfter)
+				}
 				err := buf.Write(frame.Clone())
 				if err != nil {
 					h.logger.Error().Err(err).Msg("Demuxer egress to buffer write error")
@@ -489,6 +515,10 @@ func (h *Haven) PublisherStats() *types.PeerStats {
 	}
 	stats := peerStats(h.publisher)
 	return &stats
+}
+
+func (h *Haven) Errors() []types.ActiveError {
+	return h.errors.Active()
 }
 
 func (h *Haven) EscortStats() []types.PeerStats {

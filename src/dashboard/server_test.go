@@ -2,6 +2,7 @@ package dashboard_test
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -10,6 +11,7 @@ import (
 	"github.com/rs/zerolog"
 
 	"github.com/OverlayFox/VRC-Haven/src/dashboard"
+	"github.com/OverlayFox/VRC-Haven/src/types"
 )
 
 func newTestServer(t *testing.T, config dashboard.Config, sections ...dashboard.Section) http.Handler {
@@ -139,5 +141,28 @@ func TestValidatePort(t *testing.T) {
 	}
 	if err := (dashboard.Config{Port: 70000, Username: "admin", Password: "secret"}).Validate(); err == nil {
 		t.Error("New accepted port 70000")
+	}
+}
+
+func TestErrorSectionMergesSources(t *testing.T) {
+	var first, second types.ErrorList
+	handler := newTestServer(t, dashboard.Config{}, dashboard.NewErrorSection(first.Active, second.Active))
+
+	if got := getStatus(t, handler).Sections[0]; got.Key != "errors" || string(got.Data) != "[]" {
+		t.Fatalf("section without errors = %s %s, want an empty list", got.Key, got.Data)
+	}
+
+	first.Set("a", errors.New("old"))
+	first.Set("a", errors.New("new"))
+	first.Set("b", errors.New("gone"))
+	first.Clear("b")
+	second.Set("c", errors.New("other source"))
+
+	var got []types.ActiveError
+	if err := json.Unmarshal(getStatus(t, handler).Sections[0].Data, &got); err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 || got[0].Title != "a" || got[0].Message != "new" || got[1].Title != "c" {
+		t.Fatalf("errors = %+v, want a (new) and c", got)
 	}
 }

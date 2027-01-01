@@ -130,6 +130,11 @@ func validateConnectionRequest(haven types.Haven, req goSrt.ConnRequest, streamI
 			req.Reject(goSrt.REJ_ROGUE)
 			return errors.New("a publisher is already connected")
 		}
+		if err := haven.PublisherRejection(req.PeerSocketId()); err != nil {
+			// gosrt leaves out the 1000 that SRT adds to rejection reasons on the wire
+			req.Reject(goSrt.REJX_NOTSUP_MEDIA + 1000)
+			return fmt.Errorf("rejected once with SRT code %d, because the last publisher was disconnected: %w", goSrt.REJX_NOTSUP_MEDIA, err)
+		}
 	case types.ConnectionTypeEscort:
 	default:
 		req.Reject(goSrt.REJ_ROGUE)

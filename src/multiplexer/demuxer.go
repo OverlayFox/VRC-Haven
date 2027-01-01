@@ -32,12 +32,21 @@ var (
 	ErrNoUsableAudio = fmt.Errorf("no usable AAC audio for %d seconds", maxUnusableSeconds)
 )
 
+var ErrUnsupportedCodec = errors.New("unsupported codec, set the encoder to H.264 video and AAC audio")
+
+// IsEncoderSettingsError reports whether the publisher has to change its encoder settings before it can stream.
+func IsEncoderSettingsError(err error) bool {
+	return errors.Is(err, ErrUnsupportedCodec) || errors.Is(err, ErrKeyframeInterval)
+}
+
 type Settings struct {
 	InputBufferCap  int
 	OutputBufferCap int
 	AudioDriftLimit time.Duration
 	// WaitForData allows any amount of time until the first data, for an escort whose flagship has no publisher yet
 	WaitForData bool
+	// EnforceEncoderSettings gives up on a codec other than H.264 and AAC, or a keyframe interval above 1s
+	EnforceEncoderSettings bool
 }
 
 type MpegTsDemuxer struct {
@@ -50,6 +59,7 @@ type MpegTsDemuxer struct {
 	astDemux  *astits.Demuxer
 	aacFrames *AACFrameSplitter
 	buffer    *syncBuffer
+	keyframes keyframeChecker
 
 	droppedPackets uint64
 
@@ -130,7 +140,7 @@ func (d *MpegTsDemuxer) write(pkt packet.Packet) error {
 
 func (d *MpegTsDemuxer) StartDemuxer(pktChan chan packet.Packet) (chan types.Frame, chan error) {
 	frameChan := make(chan types.Frame, d.settings.OutputBufferCap)
-	errChan := make(chan error, 1)
+	errChan := make(chan error, 2) // one for each goroutine, so neither blocks
 
 	buf := d.buffer
 	d.wg.Go(func() {
@@ -182,6 +192,11 @@ func (d *MpegTsDemuxer) StartDemuxer(pktChan chan packet.Packet) (chan types.Fra
 					d.logger.Debug().Err(err).Msg("Demuxer stopped")
 					return
 				}
+				if IsEncoderSettingsError(err) {
+					buf.setError(err)
+					errChan <- err
+					return
+				}
 				d.sampledLogger.Warn().Err(err).Msg("Skipped damaged MPEG-TS data")
 			}
 		}
@@ -195,23 +210,30 @@ func (d *MpegTsDemuxer) handleNext(frameChan chan types.Frame, pidTypes map[uint
 	if err != nil {
 		return fmt.Errorf("next data error: %w", err)
 	}
-	d.updatePidTypes(data, pidTypes)
+	if err := d.updatePidTypes(data, pidTypes); err != nil {
+		return err
+	}
 	return d.processPES(data, frameChan, pidTypes)
 }
 
-func (d *MpegTsDemuxer) updatePidTypes(data *astits.DemuxerData, pidTypes map[uint16]astits.StreamType) {
+func (d *MpegTsDemuxer) updatePidTypes(data *astits.DemuxerData, pidTypes map[uint16]astits.StreamType) error {
 	if data.PMT == nil {
-		return
+		return nil
 	}
 	for _, es := range data.PMT.ElementaryStreams {
 		if _, ok := pidTypes[es.ElementaryPID]; !ok {
 			pidTypes[es.ElementaryPID] = es.StreamType
 			if mapStreamType(es.StreamType) == codec.CODECID_UNRECOGNIZED {
+				if d.settings.EnforceEncoderSettings {
+					// Opus and AV1 have no stream type of their own and arrive as private data
+					return fmt.Errorf("%w: track %d is %s (stream type 0x%02X)", ErrUnsupportedCodec, es.ElementaryPID, es.StreamType, uint8(es.StreamType))
+				}
 				d.logger.Warn().Uint16("pid", es.ElementaryPID).Stringer("stream_type", es.StreamType).
 					Msg("Ignoring track with unsupported codec, only H.264 and AAC are supported")
 			}
 		}
 	}
+	return nil
 }
 
 func (d *MpegTsDemuxer) processPES(data *astits.DemuxerData, frameChan chan types.Frame, pidTypes map[uint16]astits.StreamType) error {
@@ -227,6 +249,11 @@ func (d *MpegTsDemuxer) processPES(data *astits.DemuxerData, frameChan chan type
 		return fmt.Errorf("frame creation error: %w", err)
 	}
 	for _, fr := range frames {
+		if d.settings.EnforceEncoderSettings && fr.Header().Cid == codec.CODECID_VIDEO_H264 {
+			if err := d.keyframes.check(fr.Header().Dts, fr.IsKeyFrame()); err != nil {
+				return err
+			}
+		}
 		d.markUsable(fr.Header())
 		select {
 		case frameChan <- fr:
